@@ -52,18 +52,30 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         term.onDropHighlight = { [weak self] on in self?.setRing(visible: on, color: self?.theme.accentColor) }
         applySettings()
         if let scrollback { term.feed(text: scrollback) }
-        start(cwd: cwd)
-        if let command {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                self?.term.send(txt: command + "\r")
-            }
-        }
+        start(cwd: cwd, command: command)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    private func start(cwd: String?) {
+    /// A restored `command` is handed to the shell at launch rather than typed at its prompt,
+    /// so it never lands in the shell's history (and from there in every other tab's up-arrow).
+    private func start(cwd: String?, command: String? = nil) {
         let shell = ProcInfo.loginShell
+        let name = (shell as NSString).lastPathComponent
+        var args: [String] = []
+        var typed: String?
+        if let command {
+            switch name {
+            case "zsh", "bash":
+                // Interactive so rc files load and job control gives the command the terminal;
+                // afterwards the shell replaces itself with a normal login shell.
+                args = ["-i", "-c", "\(command); exec -a -\(name) \(ProcInfo.shellEscape(shell))"]
+            case "fish":
+                args = ["-C", command]
+            default:
+                typed = command
+            }
+        }
         var env = ProcessInfo.processInfo.environment
         for k in ["PWD", "OLDPWD", "SHLVL", "TERM_SESSION_ID", "ITERM_SESSION_ID", "__CFBundleIdentifier"] {
             env.removeValue(forKey: k)
@@ -74,10 +86,15 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         env["TERM_PROGRAM_VERSION"] = AppInfo.version
         if env["LANG"] == nil { env["LANG"] = "en_US.UTF-8" }
         let dir = cwd.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil } ?? NSHomeDirectory()
-        term.startProcess(executable: shell, args: [],
+        term.startProcess(executable: shell, args: args,
                           environment: env.map { "\($0.key)=\($0.value)" },
-                          execName: "-" + (shell as NSString).lastPathComponent,
+                          execName: "-" + name,
                           currentDirectory: dir)
+        if let typed {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.term.send(txt: typed + "\r")
+            }
+        }
     }
 
     func applySettings() {

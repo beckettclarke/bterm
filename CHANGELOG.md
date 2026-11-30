@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Restored full-screen commands no longer show up in other tabs' history
+
 ## 1.3.0
 
 - Restore windows, tabs, splits, folders and scrollback at launch
