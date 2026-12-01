@@ -254,14 +254,10 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func confirm(busy: [PaneView], message: String, then: @escaping () -> Void) {
-        guard let window else { return then() }
+        guard window != nil else { return then() }
         let names = Array(Set(busy.compactMap { $0.term.foregroundName })).sorted().joined(separator: ", ")
-        let alert = NSAlert()
-        alert.messageText = message
-        alert.informativeText = "Running processes will be terminated: \(names)"
-        alert.addButton(withTitle: "Terminate")
-        alert.addButton(withTitle: "Cancel")
-        alert.beginSheetModal(for: window) { r in if r == .alertFirstButtonReturn { then() } }
+        ConfirmPrompt.present(in: self, title: message, message: "Running processes will be terminated: \(names)",
+                              confirmTitle: "Terminate", key: .commandReturn) { ok in if ok { then() } }
     }
 
     // MARK: panes

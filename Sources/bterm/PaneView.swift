@@ -101,7 +101,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         let s = Settings.shared
         theme = s.theme
         layer?.backgroundColor = theme.bgColor.withAlphaComponent(s.glass ? (theme.isDark ? 0.74 : 0.8) : 1).cgColor
-        dim.layer?.backgroundColor = (theme.isDark ? NSColor.black : NSColor.white).withAlphaComponent(0.45).cgColor
+        dim.layer?.backgroundColor = (theme.isDark ? NSColor.black : NSColor.white).withAlphaComponent(s.dimLevel.alpha).cgColor
         ring.layer?.borderColor = theme.accentColor.cgColor
         thumb.layer?.backgroundColor = theme.mutedColor.withAlphaComponent(0.55).cgColor
         term.apply(theme: theme, glass: s.glass)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- New setting to choose how much inactive split panes are dimmed, or turn dimming off
+- Added a welcome screen on first launch to pick a theme, font and cursor
+- Option to hide the "Restored session" line above restored output
+- Redesigned the quit and close confirmations
+
 ## 1.3.1
 
 - Restored full-screen commands no longer show up in other tabs' history

@@ -17,6 +17,20 @@ enum CursorShape: String, CaseIterable {
     }
 }
 
+/// How strongly unfocused split panes are dimmed.
+enum DimLevel: String, CaseIterable {
+    case off, low, medium, high
+
+    var alpha: CGFloat {
+        switch self {
+        case .off: return 0
+        case .low: return 0.15
+        case .medium: return 0.3
+        case .high: return 0.45
+        }
+    }
+}
+
 /// User preferences, persisted in UserDefaults. Every change posts `.btermSettingsChanged`.
 final class Settings {
     static let shared = Settings()
@@ -43,6 +57,10 @@ final class Settings {
         get { CursorShape(rawValue: d.string(forKey: "cursor") ?? "") ?? .bar }
         set { d.set(newValue.rawValue, forKey: "cursor"); notify() }
     }
+    var dimLevel: DimLevel {
+        get { DimLevel(rawValue: d.string(forKey: "dimLevel") ?? "") ?? .high }
+        set { d.set(newValue.rawValue, forKey: "dimLevel"); notify() }
+    }
     var glass: Bool { get { bool("glass", false) } set { set("glass", newValue) } }
     var smoothScroll: Bool { get { bool("smoothScroll", true) } set { set("smoothScroll", newValue) } }
     var cursorGlide: Bool { get { bool("cursorGlide", true) } set { set("cursorGlide", newValue) } }
@@ -51,6 +69,8 @@ final class Settings {
     /// Reopen last session's windows, tabs and scrollback at launch.
     var restoreSession: Bool { get { bool("restoreSession", true) } set { set("restoreSession", newValue) } }
     var rerunCommands: Bool { get { bool("rerunCommands", false) } set { set("rerunCommands", newValue) } }
+    /// Write "Restored session · <date>" between restored scrollback and the new prompt.
+    var restoreMarker: Bool { get { bool("restoreMarker", true) } set { set("restoreMarker", newValue) } }
 
     /// Monospaced families offered in the palette; only installed ones are listed.
     static let fontCandidates = ["SF Mono", "Geist Mono", "JetBrains Mono", "Berkeley Mono",
@@ -73,7 +93,7 @@ final class Settings {
     var displayFontName: String { fontName.isEmpty ? "SF Mono" : fontName }
 
     func resetAll() {
-        for k in ["theme", "fontSize", "fontName", "cursor", "glass", "smoothScroll", "cursorGlide", "optionAsMeta", "gpu", "restoreSession", "rerunCommands"] {
+        for k in ["theme", "fontSize", "fontName", "cursor", "glass", "dimLevel", "smoothScroll", "cursorGlide", "optionAsMeta", "gpu", "restoreSession", "rerunCommands", "restoreMarker"] {
             d.removeObject(forKey: k)
         }
         notify()

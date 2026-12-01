@@ -8,6 +8,7 @@ struct SavedSession: Codable {
 
     /// A dim line under restored scrollback, so old output reads as old.
     var marker: String {
+        guard Settings.shared.restoreMarker else { return "" }
         let when = DateFormatter.localizedString(from: savedAt, dateStyle: .medium, timeStyle: .short)
         return "\u{1b}[2mRestored session · \(when)\u{1b}[0m\r\n\r\n"
     }

@@ -33,6 +33,25 @@ private func label(_ text: String, size: CGFloat, weight: NSFont.Weight = .regul
     return l
 }
 
+/// Installed monospaced families, each drawn in its own face; picking one sets `Settings.fontName`.
+func fontPopUp() -> NSPopUpButton {
+    let fonts = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 190, height: 26), pullsDown: false)
+    for f in Settings.installedFonts {
+        fonts.addItem(withTitle: f)
+        let font = f == "SF Mono" ? NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+            : (NSFont(name: f, size: 13) ?? NSFontManager.shared.font(withFamily: f, traits: [], weight: 5, size: 13))
+        if let font {
+            fonts.lastItem?.attributedTitle = NSAttributedString(string: f, attributes: [.font: font])
+        }
+    }
+    fonts.selectItem(withTitle: Settings.shared.displayFontName)
+    fonts.onAction { c in
+        guard let title = (c as? NSPopUpButton)?.titleOfSelectedItem else { return }
+        Settings.shared.fontName = title == "SF Mono" ? "" : title
+    }
+    return fonts
+}
+
 // MARK: - window controller
 
 /// Standalone preferences window (⌘,). Every control writes straight to `Settings`,
@@ -210,28 +229,24 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         card.addRow(title: "Glass background",
                     detail: "Blur the desktop behind the window.",
                     control: toggle(\.glass))
+        let levels = DimLevel.allCases
+        let dim = NSSegmentedControl(labels: levels.map { $0.rawValue.capitalized },
+                                     trackingMode: .selectOne, target: nil, action: nil)
+        dim.selectedSegment = levels.firstIndex(of: Settings.shared.dimLevel) ?? 0
+        dim.onAction { c in
+            let i = (c as? NSSegmentedControl)?.selectedSegment ?? 0
+            Settings.shared.dimLevel = levels[max(0, i)]
+        }
+        refreshers.append { [weak dim] in dim?.selectedSegment = levels.firstIndex(of: Settings.shared.dimLevel) ?? 0 }
+        card.addRow(title: "Dim inactive panes", detail: "How much split panes fade when unfocused.", control: dim)
         page.add(card, height: card.height)
     }
 
     private func buildText(_ page: SettingsPage) {
         let t = page.theme
-        let s = Settings.shared
         let card = SettingsCard(theme: t)
 
-        let fonts = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 190, height: 26), pullsDown: false)
-        for f in Settings.installedFonts {
-            fonts.addItem(withTitle: f)
-            let font = f == "SF Mono" ? NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-                : (NSFont(name: f, size: 13) ?? NSFontManager.shared.font(withFamily: f, traits: [], weight: 5, size: 13))
-            if let font {
-                fonts.lastItem?.attributedTitle = NSAttributedString(string: f, attributes: [.font: font])
-            }
-        }
-        fonts.selectItem(withTitle: s.displayFontName)
-        fonts.onAction { c in
-            guard let title = (c as? NSPopUpButton)?.titleOfSelectedItem else { return }
-            Settings.shared.fontName = title == "SF Mono" ? "" : title
-        }
+        let fonts = fontPopUp()
         refreshers.append { [weak fonts] in fonts?.selectItem(withTitle: Settings.shared.displayFontName) }
         card.addRow(title: "Font", detail: "Installed monospaced families.", control: fonts)
 
@@ -273,6 +288,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                     control: toggle(\.restoreSession))
         card.addRow(title: "Rerun full-screen commands", detail: "Restart CLIs like Claude when their session is restored.",
                     control: toggle(\.rerunCommands))
+        card.addRow(title: "Restored session label", detail: "A dimmed date line between old output and the new prompt.",
+                    control: toggle(\.restoreMarker))
         card.addRow(title: "Option as Meta", detail: "Send Esc-prefixed keys; turn off to type ⌥ characters.",
                     control: toggle(\.optionAsMeta))
         card.addRow(title: "GPU renderer", detail: "Metal rendering for heavy output. Disables cursor glide.",

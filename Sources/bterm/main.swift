@@ -15,11 +15,17 @@ enum AppInfo {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Set while the quit prompt is up, between `.terminateLater` and the reply.
+    private var quitPrompt: ConfirmPrompt?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Checked before the updater or the first window store anything in UserDefaults.
+        let firstLaunch = Onboarding.isFirstLaunch
         Updater.app.start()
         NSApp.mainMenu = buildMenu()
         let first = restoreSession() ?? openWindow(cwd: nil)
         NSApp.activate(ignoringOtherApps: true)
+        if firstLaunch { Onboarding.present(in: first) }
 
         // Development hooks: BTERM_SLOWMO=10 slows every animation, BTERM_RUN types into the first pane.
         let env = ProcessInfo.processInfo.environment
@@ -110,14 +116,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let busy = TerminalWindowController.all.flatMap(\.tabs).flatMap(\.panes).filter { $0.term.isRunningCommand }
-        guard !busy.isEmpty else { return .terminateNow }
-        let alert = NSAlert()
-        alert.messageText = "Quit bterm?"
+        // Quit chosen again (from the menu) while the prompt is up counts as a yes.
+        guard !busy.isEmpty, quitPrompt == nil else { return .terminateNow }
+        // Ask in the front terminal window, or the one with something running in it.
+        let key = NSApp.keyWindow?.windowController as? TerminalWindowController
+        let owner = TerminalWindowController.all.first { c in c.tabs.contains { $0.panes.contains(busy[0]) } }
+        guard let host = (key?.window?.isVisible == true ? key : nil) ?? owner else { return .terminateNow }
+        if host.window?.isMiniaturized == true { host.window?.deminiaturize(nil) }
+        host.window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
         let names = Array(Set(busy.compactMap { $0.term.foregroundName })).sorted().joined(separator: ", ")
-        alert.informativeText = "Running processes will be terminated: \(names)"
-        alert.addButton(withTitle: "Quit")
-        alert.addButton(withTitle: "Cancel")
-        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+        quitPrompt = ConfirmPrompt.present(in: host, title: "Quit bterm?",
+                                           message: "Running processes will be terminated: \(names)",
+                                           confirmTitle: "Quit", key: .returnKey(also: "q")) { [weak self] ok in
+            self?.quitPrompt = nil
+            NSApp.reply(toApplicationShouldTerminate: ok)
+        }
+        return .terminateLater
     }
 
     /// Open folders dropped on the Dock icon (or `open -a bterm <dir>`) in a new window.
@@ -151,6 +166,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func showSettings(_ sender: Any?) {
         SettingsWindowController.shared.show()
+    }
+
+    /// Shows the welcome card again, over the front terminal window (opening one if needed).
+    @objc func showOnboarding(_ sender: Any?) {
+        let front = NSApp.keyWindow?.windowController as? TerminalWindowController
+            ?? TerminalWindowController.all.last { $0.window?.isVisible == true }
+            ?? openWindow(cwd: nil)
+        front.window?.makeKeyAndOrderFront(nil)
+        Onboarding.present(in: front)
     }
 
     @objc func showAbout(_ sender: Any?) {
@@ -258,6 +282,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         windowItems += [.separator(), item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))]
         NSApp.windowsMenu = menu("Window", windowItems)
+
+        NSApp.helpMenu = menu("Help", [
+            item("Show Onboarding", #selector(showOnboarding(_:))),
+        ])
         return main
     }
 }
