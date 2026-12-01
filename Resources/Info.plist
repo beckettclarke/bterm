@@ -37,8 +37,56 @@
             <string>Viewer</string>
             <key>LSItemContentTypes</key>
             <array>
-                <string>public.folder</string>
+                <string>public.directory</string>
             </array>
+            <key>NSRequiredContext</key>
+            <dict>
+                <key>NSServiceCategory</key>
+                <string>public.directory</string>
+            </dict>
+        </dict>
+    </array>
+    <key>NSServices</key>
+    <array>
+        <dict>
+            <key>NSMenuItem</key>
+            <dict>
+                <key>default</key>
+                <string>New bterm at Folder</string>
+            </dict>
+            <key>NSMessage</key>
+            <string>openFolderInWindow</string>
+            <key>NSPortName</key>
+            <string>bterm</string>
+            <key>NSSendFileTypes</key>
+            <array>
+                <string>public.directory</string>
+            </array>
+            <key>NSRequiredContext</key>
+            <dict>
+                <key>NSServiceCategory</key>
+                <string>public.directory</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>NSMenuItem</key>
+            <dict>
+                <key>default</key>
+                <string>New bterm Tab at Folder</string>
+            </dict>
+            <key>NSMessage</key>
+            <string>openFolderInTab</string>
+            <key>NSPortName</key>
+            <string>bterm</string>
+            <key>NSSendFileTypes</key>
+            <array>
+                <string>public.directory</string>
+            </array>
+            <key>NSRequiredContext</key>
+            <dict>
+                <key>NSServiceCategory</key>
+                <string>public.directory</string>
+            </dict>
         </dict>
     </array>
 </dict>

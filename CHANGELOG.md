@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- New Finder services: right-click a folder, then Services, to open it in a new bterm window or tab
+
 ## 1.4.0
 
 - New setting to choose how much inactive split panes are dimmed, or turn dimming off

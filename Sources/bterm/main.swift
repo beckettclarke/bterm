@@ -23,6 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let firstLaunch = Onboarding.isFirstLaunch
         Updater.app.start()
         NSApp.mainMenu = buildMenu()
+        NSApp.servicesProvider = self
+        // Finder only lists the folder services once the system has rescanned apps for them,
+        // which otherwise waits for a login. Ask for that rescan once per installed build.
+        refreshServicesIfNeeded()
         let first = restoreSession() ?? openWindow(cwd: nil)
         NSApp.activate(ignoringOtherApps: true)
         if firstLaunch { Onboarding.present(in: first) }
@@ -142,6 +146,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
             openWindow(cwd: isDir.boolValue ? url.path : url.deletingLastPathComponent().path)
         }
+    }
+
+    private func refreshServicesIfNeeded() {
+        let built = (try? Bundle.main.executableURL?.resourceValues(forKeys: [.contentModificationDateKey])
+            .contentModificationDate?.timeIntervalSince1970) ?? 0
+        let key = "servicesRegisteredFor"
+        let stamp = "\(Bundle.main.bundlePath)|\(AppInfo.version)|\(built)"
+        guard UserDefaults.standard.string(forKey: key) != stamp else { return }
+        UserDefaults.standard.set(stamp, forKey: key)
+        NSUpdateDynamicServices()
+    }
+
+    /// Folders on a Services pasteboard (Finder's right-click ▸ Services), as paths.
+    private func folders(on pasteboard: NSPasteboard) -> [String] {
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self],
+                                          options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        return urls.map { url in
+            var isDir: ObjCBool = false
+            FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+            return isDir.boolValue ? url.path : url.deletingLastPathComponent().path
+        }
+    }
+
+    /// Service "New bterm at Folder": a window per selected folder.
+    @objc func openFolderInWindow(_ pasteboard: NSPasteboard, userData: String,
+                                  error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        let paths = folders(on: pasteboard)
+        if paths.isEmpty { error.pointee = "No folder was selected." }
+        for path in paths { openWindow(cwd: path) }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Service "New bterm Tab at Folder": a tab per selected folder in the front window,
+    /// or a new window when none is open.
+    @objc func openFolderInTab(_ pasteboard: NSPasteboard, userData: String,
+                               error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        let paths = folders(on: pasteboard)
+        if paths.isEmpty { error.pointee = "No folder was selected." }
+        for path in paths {
+            let front = NSApp.keyWindow?.windowController as? TerminalWindowController
+                ?? TerminalWindowController.all.last { $0.window?.isVisible == true }
+            if let front {
+                front.window?.makeKeyAndOrderFront(nil)
+                front.addTab(cwd: path, animated: true)
+            } else {
+                openWindow(cwd: path)
+            }
+        }
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     @discardableResult
