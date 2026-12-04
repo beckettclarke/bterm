@@ -1,5 +1,7 @@
 name: Deploy site to Pages
 
+# Also runs after every release (release.yml starts it), so the site serves the newest
+# bterm.dmg from term.beckettclarke.ca/download/bterm.dmg.
 on:
   push:
     branches: [main]
@@ -23,6 +25,16 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Add the latest bterm.dmg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in 1 2 3; do
+            gh release download --repo "$GITHUB_REPOSITORY" --pattern bterm.dmg --dir site/download --clobber && break
+            [ "$attempt" = 3 ] && { echo "::error::couldn't fetch bterm.dmg from the latest release"; exit 1; }
+            sleep $((attempt * 5))
+          done
+          ls -la site/download
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

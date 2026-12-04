@@ -1,5 +1,5 @@
-// bterm site. No framework: reveals, the theme picker, copy buttons and a
-// version check against the latest GitHub release.
+// bterm site. No framework: reveals, the theme picker, copy buttons, a version
+// check against the latest GitHub release, and the download page's auto-start.
 document.documentElement.classList.add('js');
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -33,6 +33,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initThemes();
   initCopy();
   initFootMark();
+  initDownload();
   $$('[data-year]').forEach((el) => { el.textContent = new Date().getFullYear(); });
   checkVersion();
 });
@@ -136,4 +137,31 @@ async function checkVersion() {
     const { tag_name: tag } = await r.json();
     if (tag) $$('[data-version]').forEach((el) => { el.textContent = tag; });
   } catch { /* offline or rate limited: keep the built-in label */ }
+}
+
+// The thank-you page starts the download itself. The site serves the latest release's
+// bterm.dmg next to this page (the Pages workflow fetches it); when it isn't there, as
+// when previewing the site locally, it falls back to the GitHub release.
+const RELEASE_DMG = 'https://github.com/beckettclarke/bterm/releases/latest/download/bterm.dmg';
+
+function initDownload() {
+  if (!document.body.classList.contains('dl-page')) return;
+  const state = $('.dl-state');
+  const text = $('[data-state-text]');
+  const links = $$('[data-dmg]');
+
+  const start = async () => {
+    let url = new URL('bterm.dmg', location.href).href;
+    try {
+      const r = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+      if (!r.ok) throw new Error(String(r.status));
+    } catch {
+      url = RELEASE_DMG;
+    }
+    links.forEach((a) => { a.href = url; });
+    location.href = url;
+    state.dataset.state = 'started';
+    text.textContent = 'Download started';
+  };
+  setTimeout(start, reduced ? 0 : 700);
 }

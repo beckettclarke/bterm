@@ -8,12 +8,13 @@ on:
 
 permissions:
   contents: write
+  actions: write  # to redeploy the site with the new bterm.dmg
 
 jobs:
   release:
     runs-on: macos-15
     env:
-      HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE != '' }}
+      HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE != '' && secrets.APPLE_APP_PASSWORD != '' }}
       HAS_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
@@ -107,6 +108,12 @@ jobs:
           case "$VERSION" in *-*) PRERELEASE="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" dist/bterm.dmg dist/bterm.zip dist/SHA256SUMS \
             --title "bterm $VERSION" --notes-file "$NOTES" --generate-notes $PRERELEASE
+
+      - name: Redeploy the site with the new disk image
+        if: "!contains(steps.v.outputs.version, '-')"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
       - name: Update Homebrew cask
         if: env.HAS_TAP_TOKEN == 'true' && !contains(steps.v.outputs.version, '-')

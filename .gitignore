@@ -6,3 +6,4 @@ dist/
 Vendor/*
 !Vendor/Flint/
 .DS_Store
+site/download/bterm.dmg

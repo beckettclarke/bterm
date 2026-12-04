@@ -167,7 +167,7 @@ git tag v1.1.0
 git push origin v1.1.0
 ```
 
-It builds the universal app, publishes a GitHub release with `bterm.dmg`, `bterm.zip` and `SHA256SUMS`, and updates the cask in [beckettclarke/homebrew-tap](https://github.com/beckettclarke/homebrew-tap). Tags with a suffix like `v1.1.0-beta.1` become pre-releases and leave the cask alone. Every push and pull request also builds and packages through [`ci.yml`](.github/workflows/ci.yml), with the result attached to the run.
+It builds the universal app, publishes a GitHub release with `bterm.dmg`, `bterm.zip` and `SHA256SUMS`, redeploys the site so [term.beckettclarke.ca/download](https://term.beckettclarke.ca/download/) serves the new disk image, and updates the cask in [beckettclarke/homebrew-tap](https://github.com/beckettclarke/homebrew-tap). Tags with a suffix like `v1.1.0-beta.1` become pre-releases and leave the cask alone. Every push and pull request also builds and packages through [`ci.yml`](.github/workflows/ci.yml), with the result attached to the run.
 
 | Secret | Needed for |
 | --- | --- |
@@ -176,7 +176,7 @@ It builds the universal app, publishes a GitHub release with `bterm.dmg`, `bterm
 | `MACOS_SIGNING_IDENTITY` | Optional. For example `Developer ID Application: Your Name (TEAMID)`. |
 | `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | Optional. Notarization, with an app-specific password. |
 
-Without the Apple secrets, releases are ad-hoc signed and the cask clears the quarantine flag on install. With them, the app and disk image are signed, notarized and stapled, and the cask drops that step.
+Signing and notarization only run once both the certificate and `APPLE_APP_PASSWORD` are set. Without them, releases are ad-hoc signed and the cask clears the quarantine flag on install. With them, the app and disk image are signed, notarized and stapled, and the cask drops that step.
 
 </details>
 
