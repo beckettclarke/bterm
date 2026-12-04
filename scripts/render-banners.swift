@@ -1,11 +1,23 @@
-// Renders the README banners in .github/readme/src to PNGs at 2x, using WebKit.
-// Usage: swift scripts/render-banners.swift   (from the repo root, needs a network
-// connection for the Satoshi and IBM Plex Mono webfonts)
+// Renders the README banners in .github/readme/src to PNGs at 2x, and the DMG window
+// background in Resources/dmg at 1x and 2x, using WebKit.
+// Usage: swift scripts/render-banners.swift [name...]   (from the repo root, needs a
+// network connection for the Satoshi and IBM Plex Mono webfonts). With names, renders only
+// the outputs whose file name starts with one, e.g. `background` for the DMG.
 import AppKit
 import WebKit
 setvbuf(stdout, nil, _IONBF, 0)
 
-struct Job { let page: String; let out: String; let width: CGFloat; let height: CGFloat }
+let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+let readmeSrc = root.appendingPathComponent(".github/readme/src")
+let readmeOut = root.appendingPathComponent(".github/readme")
+let dmg = root.appendingPathComponent("Resources/dmg")
+
+struct Job {
+    let page: String; let out: String; let width: CGFloat; let height: CGFloat
+    var scale: CGFloat = 2
+    var srcDir = readmeSrc
+    var outDir = readmeOut
+}
 
 let section = { (n: String, title: String, text: String, tags: String) -> String in
     let hash = [n, title, text, tags].joined(separator: "|")
@@ -27,11 +39,9 @@ let jobs: [Job] = [
                       "Swift · AppKit · SwiftTerm"), out: "sec-dev.png", width: 1200, height: 170),
     Job(page: "themes.html", out: "themes.png", width: 1200, height: 560),
     Job(page: "footer.html", out: "footer.png", width: 1200, height: 340),
+    Job(page: "background.html", out: "background.png", width: 660, height: 420, scale: 1, srcDir: dmg, outDir: dmg),
+    Job(page: "background.html", out: "background@2x.png", width: 660, height: 420, scale: 2, srcDir: dmg, outDir: dmg),
 ]
-
-let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-let src = root.appendingPathComponent(".github/readme/src")
-let outDir = root.appendingPathComponent(".github/readme")
 
 final class Renderer: NSObject, WKNavigationDelegate {
     var queue: [Job]
@@ -62,7 +72,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if blanking, let job = current {
             blanking = false
-            let url = URL(string: job.page, relativeTo: src.appendingPathComponent("x"))!
+            let url = URL(string: job.page, relativeTo: job.srcDir.appendingPathComponent("x"))!
             web.loadFileURL(url, allowingReadAccessTo: root)
             return
         }
@@ -83,13 +93,13 @@ final class Renderer: NSObject, WKNavigationDelegate {
         guard let job = current else { return }
         let config = WKSnapshotConfiguration()
         config.rect = NSRect(x: 0, y: 0, width: job.width, height: job.height)
-        config.snapshotWidth = NSNumber(value: Double(job.width * 2) / Double(NSScreen.main?.backingScaleFactor ?? 2))
+        config.snapshotWidth = NSNumber(value: Double(job.width * job.scale) / Double(NSScreen.main?.backingScaleFactor ?? 2))
         web.takeSnapshot(with: config) { image, error in
             guard let image, let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
                   let png = rep.representation(using: .png, properties: [:]) else {
                 print("snapshot failed: \(String(describing: error))"); exit(1)
             }
-            let out = outDir.appendingPathComponent(job.out)
+            let out = job.outDir.appendingPathComponent(job.out)
             try! png.write(to: out)
             print("› \(job.out) \(rep.pixelsWide)×\(rep.pixelsHigh)")
             self.next()
@@ -101,7 +111,8 @@ let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 let window = NSWindow(contentRect: NSRect(x: -4000, y: -4000, width: 1200, height: 700),
                       styleMask: [.borderless], backing: .buffered, defer: false)
-let renderer = Renderer(jobs: jobs)
+let only = CommandLine.arguments.dropFirst()
+let renderer = Renderer(jobs: only.isEmpty ? jobs : jobs.filter { job in only.contains { job.out.hasPrefix($0) } })
 window.contentView = renderer.web
 window.orderFrontRegardless()
 renderer.next()

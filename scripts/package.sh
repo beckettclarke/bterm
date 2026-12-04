@@ -1,7 +1,8 @@
 #!/bin/bash
 # Packages build/bterm.app for release:
 #   dist/bterm.zip   the app, zipped with ditto (what the Homebrew cask installs)
-#   dist/bterm.dmg   a disk image with the app and an Applications shortcut
+#   dist/bterm.dmg   a disk image with the app, an Applications shortcut and a designed
+#                    window (laid out by dmgbuild, see scripts/dmg-settings.py)
 #   dist/SHA256SUMS
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,16 +14,25 @@ VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/
 rm -rf dist && mkdir -p dist
 ditto -c -k --sequesterRsrc --keepParent "$APP" dist/bterm.zip
 
-STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE"' EXIT
-cp -R "$APP" "$STAGE/"
-ln -s /Applications "$STAGE/Applications"
+# dmgbuild writes the Finder window layout without scripting Finder, so it works on CI.
+DMGBUILD_VERSION="1.6.5"
+VENV="build/dmgbuild-venv"
+if ! "$VENV/bin/dmgbuild" --help >/dev/null 2>&1 || ! "$VENV/bin/pip" show dmgbuild 2>/dev/null | grep -qx "Version: $DMGBUILD_VERSION"; then
+    echo "› installing dmgbuild $DMGBUILD_VERSION"
+    rm -rf "$VENV"
+    python3 -m venv "$VENV"
+    "$VENV/bin/pip" install --quiet --disable-pip-version-check "dmgbuild==$DMGBUILD_VERSION"
+fi
+
 # hdiutil sometimes reports "Resource busy" on CI machines; a retry clears it.
 for attempt in 1 2 3 4 5; do
-    if hdiutil create -quiet -volname "bterm $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov dist/bterm.dmg; then
+    rm -f dist/bterm.dmg
+    if "$VENV/bin/dmgbuild" -s scripts/dmg-settings.py \
+        -D app="$APP" -D icon=build/AppIcon.icns -D background=Resources/dmg/background.png \
+        "bterm $VERSION" dist/bterm.dmg; then
         break
     fi
-    [ "$attempt" = 5 ] && { echo "hdiutil failed" >&2; exit 1; }
+    [ "$attempt" = 5 ] && { echo "dmgbuild failed" >&2; exit 1; }
     sleep $((attempt * 3))
 done
 

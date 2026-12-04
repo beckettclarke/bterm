@@ -130,6 +130,7 @@ bterm/
 │   ├── Theme.swift  Settings.swift     palettes and saved preferences
 │   └── ProcessInfo+Shell.swift         libproc/sysctl lookups: foreground process, cwd, git HEAD
 ├── Resources/Info.plist
+├── Resources/dmg/                      the disk image window background and its HTML source
 ├── scripts/                            SwiftTerm fetch, icon, packaging, signing, cask, banners
 ├── site/                               the website, deployed to GitHub Pages
 └── .github/
@@ -188,6 +189,8 @@ The screenshots in `site/assets/shots` come from bterm itself through `BTERM_SNA
 ```bash
 swift scripts/render-banners.swift
 ```
+
+The same script renders the disk image's window background from [`Resources/dmg/background.html`](Resources/dmg/background.html) (`swift scripts/render-banners.swift background` for just that one), and [`scripts/dmg-settings.py`](scripts/dmg-settings.py) places the icons on it. `package.sh` builds the disk image with [dmgbuild](https://github.com/dmgbuild/dmgbuild), which it installs into `build/` on first use.
 
 </details>
 
