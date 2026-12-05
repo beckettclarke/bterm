@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2
+
+- Redesigned the installer
+- bterm is now notarized by Apple, so it opens without a security warning
+
 ## 1.4.1
 
 - New Finder services: right-click a folder, then Services, to open it in a new bterm window or tab

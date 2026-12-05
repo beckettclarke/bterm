@@ -25,10 +25,7 @@
 brew install --cask beckettclarke/tap/bterm
 ```
 
-**Download.** Grab [`bterm.dmg`](https://github.com/beckettclarke/bterm/releases/latest/download/bterm.dmg) from the [latest release](https://github.com/beckettclarke/bterm/releases/latest), open it and drag bterm to Applications. It's one universal build for Apple silicon and Intel, on macOS 13 Ventura or later.
-
-> [!NOTE]
-> Releases aren't notarized by Apple yet. The first time you open a downloaded copy, macOS may say it can't check bterm for malicious software. Open **System Settings → Privacy & Security** and click **Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/bterm.app`. The Homebrew cask does this for you.
+**Download.** Grab [`bterm.dmg`](https://github.com/beckettclarke/bterm/releases/latest/download/bterm.dmg) from the [latest release](https://github.com/beckettclarke/bterm/releases/latest), open it and drag bterm to Applications. It's signed and notarized by Apple, and one universal build for Apple silicon and Intel, on macOS 13 Ventura or later.
 
 **From source.** You need Xcode 16 or newer.
 
