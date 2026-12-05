@@ -34,6 +34,11 @@ jobs:
             [ "$attempt" = 3 ] && { echo "::error::couldn't fetch bterm.dmg from the latest release"; exit 1; }
             sleep $((attempt * 5))
           done
+          # The domain sits behind a CDN that caches .dmg files for hours, so give each
+          # release its own URL. The saved file is still called bterm.dmg.
+          TAG="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)"
+          sed -i -E "s/(href=\"|url=)bterm\.dmg\"/\1bterm.dmg?v=$TAG\"/g" site/download/index.html
+          grep -c "bterm.dmg?v=$TAG" site/download/index.html
           ls -la site/download
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

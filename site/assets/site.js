@@ -140,7 +140,7 @@ async function checkVersion() {
 }
 
 // The thank-you page starts the download itself. The site serves the latest release's
-// bterm.dmg next to this page (the Pages workflow fetches it); when it isn't there, as
+// bterm.dmg next to this page (the Pages workflow fetches it and versions the links); when it isn't there, as
 // when previewing the site locally, it falls back to the GitHub release.
 const RELEASE_DMG = 'https://github.com/beckettclarke/bterm/releases/latest/download/bterm.dmg';
 
@@ -151,7 +151,8 @@ function initDownload() {
   const links = $$('[data-dmg]');
 
   const start = async () => {
-    let url = new URL('bterm.dmg', location.href).href;
+    // The links carry ?v=<release tag>, added at deploy, so a cached older disk image is never served.
+    let url = links[0]?.href || new URL('bterm.dmg', location.href).href;
     try {
       const r = await fetch(url, { method: 'HEAD', cache: 'no-store' });
       if (!r.ok) throw new Error(String(r.status));
