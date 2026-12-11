@@ -290,6 +290,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                     control: toggle(\.rerunCommands))
         card.addRow(title: "Restored session label", detail: "A dimmed date line between old output and the new prompt.",
                     control: toggle(\.restoreMarker))
+        card.addRow(title: "File suggestions", detail: "Suggest files and folders as you type a path. Tab completes.",
+                    control: toggle(\.pathSuggestions))
         card.addRow(title: "Option as Meta", detail: "Send Esc-prefixed keys; turn off to type ⌥ characters.",
                     control: toggle(\.optionAsMeta))
         card.addRow(title: "GPU renderer", detail: "Metal rendering for heavy output. Disables cursor glide.",

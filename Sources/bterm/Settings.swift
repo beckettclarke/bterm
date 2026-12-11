@@ -72,6 +72,9 @@ final class Settings {
     /// Write "Restored session · <date>" between restored scrollback and the new prompt.
     var restoreMarker: Bool { get { bool("restoreMarker", true) } set { set("restoreMarker", newValue) } }
 
+    /// Suggest files and folders under the cursor while a path is typed at the prompt.
+    var pathSuggestions: Bool { get { bool("pathSuggestions", true) } set { set("pathSuggestions", newValue) } }
+
     /// Monospaced families offered in the palette; only installed ones are listed.
     static let fontCandidates = ["SF Mono", "Geist Mono", "JetBrains Mono", "Berkeley Mono",
                                  "Fira Code", "Cascadia Code", "IBM Plex Mono", "Menlo", "Monaco"]
@@ -93,7 +96,7 @@ final class Settings {
     var displayFontName: String { fontName.isEmpty ? "SF Mono" : fontName }
 
     func resetAll() {
-        for k in ["theme", "fontSize", "fontName", "cursor", "glass", "dimLevel", "smoothScroll", "cursorGlide", "optionAsMeta", "gpu", "restoreSession", "rerunCommands", "restoreMarker"] {
+        for k in ["theme", "fontSize", "fontName", "cursor", "glass", "dimLevel", "smoothScroll", "cursorGlide", "optionAsMeta", "gpu", "restoreSession", "rerunCommands", "restoreMarker", "pathSuggestions"] {
             d.removeObject(forKey: k)
         }
         notify()

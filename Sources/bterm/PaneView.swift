@@ -24,6 +24,11 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     private var thumbHide: DispatchWorkItem?
     private var theme = Settings.shared.theme
     private var appliedCursor: CursorShape?
+    private let suggestions = PathSuggestionView()
+    /// What the visible suggestions complete; nil while they're hidden.
+    private var suggesting: PathCompletion.Request?
+    private var lookup: PathCompletion.Request?
+    private var refreshPending = false
 
     static let inset = NSEdgeInsets(top: 10, left: 14, bottom: 4, right: 4)
 
@@ -44,9 +49,18 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         thumb.layer?.cornerRadius = 2
         thumb.layer?.opacity = 0
         addSubview(thumb)
+        suggestions.isHidden = true
+        suggestions.onPick = { [weak self] i in self?.acceptSuggestion(i) }
+        addSubview(suggestions)
+        PaneView.installKeyMonitor()
         term.processDelegate = self
         term.onFocus = { [weak self] _ in self.map { $0.onFocus?($0) } }
-        term.onActivity = { [weak self] _ in self.map { $0.onActivity?($0) } }
+        term.onActivity = { [weak self] _ in
+            guard let self else { return }
+            self.onActivity?(self)
+            self.outputArrived()
+        }
+        term.onBlur = { [weak self] _ in self?.hideSuggestions() }
         term.onBell = { [weak self] _ in self?.flash() }
         term.onScroll = { [weak self] _ in self?.updateThumb() }
         term.onDropHighlight = { [weak self] on in self?.setRing(visible: on, color: self?.theme.accentColor) }
@@ -105,6 +119,8 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         ring.layer?.borderColor = theme.accentColor.cgColor
         thumb.layer?.backgroundColor = theme.mutedColor.withAlphaComponent(0.55).cgColor
         term.apply(theme: theme, glass: s.glass)
+        suggestions.apply(theme: theme, font: s.font)
+        if !s.pathSuggestions { hideSuggestions() }
         if term.font.fontName != s.font.fontName || term.font.pointSize != s.font.pointSize {
             term.font = s.font
         }
@@ -133,6 +149,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         dim.frame = bounds
         ring.frame = bounds
         placeThumb()
+        placeSuggestions()
     }
 
     /// Thin overlay scroll indicator: visible while browsing history, fades out at the bottom.
@@ -157,6 +174,134 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         thumb.frame = NSRect(x: bounds.width - 7, y: y, width: 4, height: size)
         CATransaction.commit()
+    }
+
+    // MARK: path suggestions
+
+    /// Keys for the suggestion list go to it before the terminal (whose `keyDown` can't be overridden).
+    private static var keyMonitor: Any?
+
+    private static func installKeyMonitor() {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard let term = event.window?.firstResponder as? BTermView,
+                  let pane = term.superview as? PaneView else { return event }
+            let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+                .subtracting([.capsLock, .numericPad, .function])
+            if pane.suggesting != nil, mods.isEmpty {
+                switch event.keyCode {
+                case 48: pane.acceptSuggestion(nil); return nil        // Tab
+                case 125: pane.suggestions.move(1); return nil         // ↓
+                case 126:                                              // ↑
+                    // From the top row, ↑ goes back to the shell's history.
+                    guard pane.suggestions.selected == 0 else { pane.suggestions.move(-1); return nil }
+                    pane.hideSuggestions()
+                case 53: pane.hideSuggestions(); return nil            // Esc
+                case 36, 76: pane.hideSuggestions()                    // Return still runs the line
+                default: break
+                }
+            }
+            // A non-typing key right after typing (↑ into history) ends the typing too.
+            if isEdit(event, mods: mods) { term.lastTypedAt = CACurrentMediaTime() }
+            else if !mods.contains(.command) { term.lastTypedAt = 0 }
+            return event
+        }
+    }
+
+    /// Keys that type or delete text. Moving through history (arrows, ⌃P/⌃N) or the line
+    /// doesn't count, so recalling an old `cd ~/…` never opens suggestions.
+    private static func isEdit(_ event: NSEvent, mods: NSEvent.ModifierFlags) -> Bool {
+        guard mods.isDisjoint(with: [.command, .control]) else { return false }
+        if event.keyCode == 51 || event.keyCode == 117 { return true }   // Delete, forward delete
+        guard let chars = event.characters, !chars.isEmpty else { return false }
+        return chars.unicodeScalars.allSatisfy {
+            $0.value >= 0x20 && $0.value != 0x7f && !(0xF700...0xF8FF).contains($0.value)
+        }
+    }
+
+    /// The shell echoed something: look again at what's typed, once the echo settles.
+    private func outputArrived() {
+        let typing = CACurrentMediaTime() - term.lastTypedAt < 1
+        guard typing || suggesting != nil, !refreshPending else { return }
+        refreshPending = true
+        // Line editors often redraw the whole line; read it after they finish.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
+            guard let self else { return }
+            self.refreshPending = false
+            self.refreshSuggestions(typing: CACurrentMediaTime() - self.term.lastTypedAt < 1)
+        }
+    }
+
+    private func refreshSuggestions(typing: Bool) {
+        guard Settings.shared.pathSuggestions, term.hasFocus, !exited, !term.isRunningCommand,
+              typing || suggesting != nil,
+              let line = term.textBeforeCursor(),
+              let request = PathCompletion.request(for: line, cwd: directory) else { return hideSuggestions() }
+        if request == suggesting { return placeSuggestions() }
+        // Only typing opens or changes the list; anything else that changed the line closes it.
+        guard typing else { return hideSuggestions() }
+        lookup = request
+        PathCompletion.entries(for: request) { [weak self] entries in
+            guard let self, self.lookup == request else { return }
+            self.lookup = nil
+            // Nothing to add once the only match is already typed in full.
+            let done = entries.count == 1 && !entries[0].isDirectory && entries[0].name == request.partial
+            guard !entries.isEmpty, !done, self.term.hasFocus else { return self.hideSuggestions() }
+            self.showSuggestions(entries, for: request)
+        }
+    }
+
+    private func showSuggestions(_ entries: [PathEntry], for request: PathCompletion.Request) {
+        let appearing = suggesting == nil
+        suggesting = request
+        suggestions.show(entries, in: request.directory, partialLength: (request.partial as NSString).length)
+        placeSuggestions()
+        guard appearing else { return }
+        suggestions.isHidden = false
+        guard Motion.enabled, let l = suggestions.layer else { return }
+        l.add(Motion.fade(from: 0, to: 1, duration: 0.12), forKey: "fade")
+        let rise = CABasicAnimation(keyPath: "transform.translation.y")
+        rise.fromValue = 4
+        rise.toValue = 0
+        rise.isAdditive = true
+        rise.duration = 0.18
+        rise.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
+        l.add(rise, forKey: "rise")
+    }
+
+    func hideSuggestions() {
+        lookup = nil
+        guard suggesting != nil else { return }
+        suggesting = nil
+        suggestions.isHidden = true
+    }
+
+    /// Under the cursor, with the names lined up under the text they complete;
+    /// above it when there's no room below.
+    private func placeSuggestions() {
+        guard let request = suggesting else { return }
+        guard let caret = term.visibleCaretFrame else { return hideSuggestions() }
+        let size = suggestions.preferredSize
+        let typedCols = CGFloat(request.typed.count)
+        let textX = term.frame.minX + caret.minX - typedCols * term.cellWidth
+        let x = min(max(4, textX - PathSuggestionView.nameInset), bounds.width - size.width - 4)
+        let below = term.frame.minY + caret.minY - 4 - size.height
+        let y = below >= 4 ? below : term.frame.minY + caret.maxY + 4
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        suggestions.frame = NSRect(x: max(4, x), y: y, width: size.width, height: size.height)
+        CATransaction.commit()
+    }
+
+    /// Types the rest of suggestion `index` (or the selected one) at the prompt.
+    private func acceptSuggestion(_ index: Int?) {
+        guard let request = suggesting else { return }
+        let i = index ?? suggestions.selected
+        guard suggestions.entries.indices.contains(i) else { return }
+        let keys = PathCompletion.keystrokes(for: suggestions.entries[i], request: request)
+        // Counts as typing, so a folder's contents are suggested next.
+        term.lastTypedAt = CACurrentMediaTime()
+        term.send(txt: keys)
+        if index != nil { window?.makeFirstResponder(term) }
     }
 
     // MARK: state overlays

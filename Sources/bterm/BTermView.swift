@@ -9,6 +9,10 @@ final class BTermView: LocalProcessTerminalView {
     var onBell: ((BTermView) -> Void)?
     var onDropHighlight: ((Bool) -> Void)?
     var onScroll: ((BTermView) -> Void)?
+    var onBlur: ((BTermView) -> Void)?
+
+    /// When a key was last typed into this terminal, to tell typing from output.
+    var lastTypedAt: CFTimeInterval = 0
 
     var smoothScroll = true
     var cursorGlide = true
@@ -76,6 +80,56 @@ final class BTermView: LocalProcessTerminalView {
     var isRunningCommand: Bool {
         let fg = foregroundPid
         return fg > 0 && fg != process.shellPid
+    }
+
+    // MARK: the line being typed
+
+    /// The caret's frame in this view's coordinates, while it's on screen.
+    var visibleCaretFrame: NSRect? { caret?.superview === self ? caret?.frame : nil }
+
+    var cellWidth: CGFloat {
+        let f = font
+        var glyph = CGGlyph(0)
+        var ch = UniChar(("M" as Unicode.Scalar).value)
+        CTFontGetGlyphsForCharacters(f, &ch, &glyph, 1)
+        var advance = CGSize.zero
+        CTFontGetAdvancesForGlyphs(f, .horizontal, &glyph, &advance, 1)
+        return advance.width
+    }
+
+    /// The text on the cursor's line up to the cursor, joined with the rows it wraps from.
+    /// Includes the prompt; nil while scrolled back or in a full-screen app.
+    func textBeforeCursor() -> String? {
+        let t = terminal!
+        guard !t.isCurrentBufferAlternate, !canScroll || scrollPosition >= 1 else { return nil }
+        // Rows are counted from the top of the scrollback; find the end by halving.
+        var lo = t.rows, hi = t.rows * 2
+        while t.bufferLine(atRow: hi - 1) != nil { lo = hi; hi *= 2 }
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2
+            if t.bufferLine(atRow: mid - 1) != nil { lo = mid } else { hi = mid - 1 }
+        }
+        let cursor = t.getCursorLocation()
+        var row = lo - t.rows + cursor.y
+        guard let line = t.bufferLine(atRow: row) else { return nil }
+        var rows = [(line, cursor.x)]
+        var wraps = rows[0].0.isWrapped
+        while wraps, rows.count < 16, let prev = t.bufferLine(atRow: row - 1) {
+            rows.insert((prev, t.cols), at: 0)
+            wraps = prev.isWrapped
+            row -= 1
+        }
+        var out = ""
+        for (line, end) in rows {
+            var col = 0
+            while col < min(end, t.cols) {
+                let cell = line[col]
+                let ch = t.getCharacter(for: cell)
+                out.append(ch == "\0" ? " " : ch)
+                col += max(1, Int(cell.width))
+            }
+        }
+        return out
     }
 
     // MARK: smooth scrolling
@@ -150,7 +204,7 @@ final class BTermView: LocalProcessTerminalView {
     // MARK: hooks
 
     override var hasFocus: Bool {
-        didSet { if hasFocus { onFocus?(self) } }
+        didSet { if hasFocus { onFocus?(self) } else { onBlur?(self) } }
     }
 
     override func dataReceived(slice: ArraySlice<UInt8>) {

@@ -75,6 +75,7 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Vendor/SwiftTerm/Sources/SwiftTerm/Apple/Metal/Shaders.metal "$APP/Contents/Resources/"
 cp LICENSE "$APP/Contents/Resources/LICENSE"
 cp Vendor/SwiftTerm/LICENSE "$APP/Contents/Resources/SwiftTerm-LICENSE"
+cp Resources/licenses/pierre-trees-LICENSE.md "$APP/Contents/Resources/pierre-trees-LICENSE.md"
 
 echo "› icon"
 ICONSET="build/AppIcon.iconset"
