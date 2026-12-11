@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Files and folders are suggested as you type a path, with icons for each file type. Press Tab to complete
+- Your windows and tabs are now saved as you go, so they come back even if bterm is force quit
+
 ## 1.4.2
 
 - Redesigned the installer
