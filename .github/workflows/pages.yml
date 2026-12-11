@@ -4,7 +4,7 @@ name: Deploy site to Pages
 # bterm.dmg from term.beckettclarke.ca/download/bterm.dmg.
 on:
   push:
-    branches: [main]
+    branches: [live]
     paths: ['site/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
@@ -25,6 +25,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: live  # the site is what's on `live`; publish with `ship site`
       - name: Add the latest bterm.dmg
         env:
           GH_TOKEN: ${{ github.token }}
