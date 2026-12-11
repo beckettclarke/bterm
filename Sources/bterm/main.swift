@@ -28,6 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // which otherwise waits for a login. Ask for that rescan once per installed build.
         refreshServicesIfNeeded()
         let first = restoreSession() ?? openWindow(cwd: nil)
+        // `restoreSession` took the file off disk; write the restored state back straight away.
+        Session.save()
+        Session.startAutosave()
         NSApp.activate(ignoringOtherApps: true)
         if firstLaunch { Onboarding.present(in: first) }
 
@@ -119,6 +122,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Something quitting bterm may force it if the prompt below isn't answered in time.
+        Session.save()
         let busy = TerminalWindowController.all.flatMap(\.tabs).flatMap(\.panes).filter { $0.term.isRunningCommand }
         // Quit chosen again (from the menu) while the prompt is up counts as a yes.
         guard !busy.isEmpty, quitPrompt == nil else { return .terminateNow }

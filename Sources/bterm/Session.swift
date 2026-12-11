@@ -38,13 +38,43 @@ enum Session {
         return dir.appendingPathComponent("session.json")
     }
 
+    /// The windows last written, so autosaves that find nothing changed skip the disk.
+    private static var lastWindows: Data?
+
     static func save() {
-        guard Settings.shared.restoreSession else { return clear() }
-        let session = SavedSession(windows: TerminalWindowController.all.compactMap { $0.saved() })
-        guard let data = try? JSONEncoder().encode(session) else { return }
+        guard Settings.shared.restoreSession else { lastWindows = nil; return clear() }
+        let windows = TerminalWindowController.all.compactMap { $0.saved() }
+        guard let key = try? JSONEncoder().encode(windows) else { return }
+        if key == lastWindows, FileManager.default.fileExists(atPath: url.path) { return }
+        guard let data = try? JSONEncoder().encode(SavedSession(windows: windows)) else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: url, options: .atomic)
+        if (try? data.write(to: url, options: .atomic)) != nil { lastWindows = key }
     }
+
+    /// Keeps the saved session current while bterm runs, so it survives being force quit or
+    /// killed (by an exam lockdown app, a crash, or a logout that skips `applicationWillTerminate`).
+    static func startAutosave() {
+        let center = NotificationCenter.default
+        for name in [NSApplication.didResignActiveNotification, NSWindow.willCloseNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { note in
+                if let window = note.object as? NSWindow, !(window.windowController is TerminalWindowController) { return }
+                // After a closing window has left `TerminalWindowController.all`.
+                DispatchQueue.main.async { save() }
+            }
+        }
+        let timer = Timer(timeInterval: 20, repeats: true) { _ in save() }
+        timer.tolerance = 5
+        RunLoop.main.add(timer, forMode: .common)
+
+        // A plain `kill` or `killall bterm` sends SIGTERM; save before going down.
+        signal(SIGTERM, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        source.setEventHandler { save(); exit(0) }
+        source.resume()
+        sigterm = source
+    }
+
+    private static var sigterm: DispatchSourceSignal?
 
     /// The last session, removed from disk so a crash while restoring doesn't loop.
     static func take() -> SavedSession? {
