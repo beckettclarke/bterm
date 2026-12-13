@@ -60,7 +60,51 @@ final class Settings {
         get { d.string(forKey: "theme") ?? "vercel" }
         set { d.set(newValue, forKey: "theme"); notify() }
     }
-    var theme: Theme { Theme.named(previewThemeID ?? themeID) }
+    /// The theme in use: a palette preview, else the one for the current appearance.
+    var theme: Theme { Theme.named(previewThemeID ?? resolvedThemeID) }
+
+    /// Switch between a light and a dark theme as macOS does, instead of keeping one theme.
+    var followSystem: Bool { get { bool("followSystem", false) } set { set("followSystem", newValue) } }
+    var lightThemeID: String {
+        get { d.string(forKey: "lightTheme") ?? "vercel-light" }
+        set { d.set(newValue, forKey: "lightTheme"); notify() }
+    }
+    var darkThemeID: String {
+        get { d.string(forKey: "darkTheme") ?? "vercel" }
+        set { d.set(newValue, forKey: "darkTheme"); notify() }
+    }
+    var resolvedThemeID: String { followSystem ? (isSystemDark ? darkThemeID : lightThemeID) : themeID }
+
+    private var isSystemDark: Bool {
+        NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    }
+
+    /// Choosing a theme from a card or the palette: the one for the current appearance when
+    /// following the system, otherwise the only one.
+    func pick(theme id: String) {
+        if followSystem {
+            if isSystemDark { darkThemeID = id } else { lightThemeID = id }
+        } else {
+            themeID = id
+        }
+    }
+
+    /// Themes imported from iTerm2 `.itermcolors` files. Decoded once: `Theme.all` is read on
+    /// every status bar refresh.
+    var customThemes: [Theme] {
+        get {
+            if let cached = Settings.cachedThemes { return cached }
+            let loaded = d.data(forKey: "customThemes").flatMap { try? JSONDecoder().decode([Theme].self, from: $0) } ?? []
+            Settings.cachedThemes = loaded
+            return loaded
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue) { d.set(data, forKey: "customThemes") }
+            Settings.cachedThemes = newValue
+            notify()
+        }
+    }
+    private static var cachedThemes: [Theme]?
 
     var fontSize: CGFloat {
         get { let v = d.double(forKey: "fontSize"); return v > 0 ? v : 13 }
@@ -199,10 +243,12 @@ final class Settings {
     static let allKeys = ["theme", "fontSize", "fontName", "cursor", "glass", "dimLevel", "smoothScroll", "cursorGlide",
                           "optionAsMeta", "gpu", "restoreSession", "rerunCommands", "restoreMarker", "pathSuggestions",
                           "notifyCommands", "notifyAfter", "notifyBell", "warnOnPaste", "scrollback", "padding", "audibleBell",
-                          "copyOnSelect", "middleClickPaste", "showStatusBar", "profiles", "shortcuts"]
+                          "copyOnSelect", "middleClickPaste", "showStatusBar", "profiles", "customThemes", "followSystem",
+                          "lightTheme", "darkTheme", "shortcuts"]
 
     func resetAll() {
         for k in Settings.allKeys { d.removeObject(forKey: k) }
+        Settings.cachedThemes = nil
         notify()
     }
 

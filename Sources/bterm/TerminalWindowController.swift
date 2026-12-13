@@ -999,11 +999,11 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         }
         for t in Theme.all {
             list.append(Command(title: "Theme: \(t.name)", group: "Settings", symbol: t.isDark ? "moon" : "sun.max",
-                                checked: s.themeID == t.id,
+                                checked: s.resolvedThemeID == t.id,
                                 preview: { if Settings.shared.previewThemeID != t.id { Settings.shared.previewThemeID = t.id } },
                                 run: { [weak self] in
                                     Settings.shared.previewThemeID = nil
-                                    Settings.shared.themeID = t.id
+                                    Settings.shared.pick(theme: t.id)
                                     self?.showToast("Theme · \(t.name)", symbol: "paintpalette")
                                 }))
         }

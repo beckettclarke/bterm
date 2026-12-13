@@ -272,6 +272,43 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         page.section("Theme")
         let grid = ThemeGrid(current: t)
         page.add(grid, height: grid.height(for: page.contentWidth))
+        refreshers.append { [weak grid] in grid?.refreshSelection() }
+
+        page.section("Appearance")
+        let auto = SettingsCard(theme: t)
+        auto.addRow(title: "Follow the system appearance", detail: "Switch between a light and a dark theme as macOS does.",
+                    control: toggle(\.followSystem))
+        auto.addRow(title: "Light theme", detail: "Used while macOS is light.", control: themePopup(\.lightThemeID))
+        auto.addRow(title: "Dark theme", detail: "Used while macOS is dark.", control: themePopup(\.darkThemeID))
+        page.add(auto, height: auto.height)
+
+        page.section("Imported")
+        let imported = SettingsCard(theme: t)
+        let importButton = NSButton(title: "Import…", target: nil, action: nil)
+        importButton.bezelStyle = .rounded
+        importButton.onAction { [weak self] _ in self?.importTheme() }
+        imported.addRow(title: "Import a theme", detail: "iTerm2 color schemes (.itermcolors) join the list above.",
+                        control: importButton)
+        let removePopup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 190, height: 26), pullsDown: false)
+        let removeButton = NSButton(title: "Remove", target: nil, action: nil)
+        removeButton.bezelStyle = .rounded
+        removeButton.onAction { [weak removePopup] _ in
+            guard let name = removePopup?.titleOfSelectedItem, !name.isEmpty else { return }
+            Settings.shared.customThemes.removeAll { $0.name == name }
+            NotificationCenter.default.post(name: .btermSettingsChanged, object: nil)
+        }
+        refreshers.append { [weak removePopup, weak removeButton] in
+            guard let removePopup else { return }
+            let names = Settings.shared.customThemes.map(\.name)
+            removePopup.removeAllItems()
+            removePopup.addItems(withTitles: names.isEmpty ? ["None"] : names)
+            removeButton?.isEnabled = !names.isEmpty
+        }
+        let removeRow = NSStackView(views: [removePopup, removeButton])
+        removeRow.spacing = 8
+        imported.addRow(title: "Remove an imported theme", detail: nil, control: removeRow)
+        page.add(imported, height: imported.height)
+
         page.section("Window")
         let card = SettingsCard(theme: t)
         card.addRow(title: "Glass background",
@@ -445,6 +482,53 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             stack.addArrangedSubview(b)
         }
         return stack
+    }
+
+    /// A popup of every theme, writing the choice to `kp`.
+    private func themePopup(_ kp: ReferenceWritableKeyPath<Settings, String>) -> NSView {
+        let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 170, height: 26), pullsDown: false)
+        popup.onAction { c in
+            guard let title = (c as? NSPopUpButton)?.titleOfSelectedItem,
+                  let theme = Theme.all.first(where: { $0.name == title }) else { return }
+            Settings.shared[keyPath: kp] = theme.id
+        }
+        refreshers.append { [weak popup] in
+            let current = Theme.named(Settings.shared[keyPath: kp]).name
+            popup?.removeAllItems()
+            popup?.addItems(withTitles: Theme.all.map(\.name))
+            popup?.selectItem(withTitle: current)
+        }
+        return popup
+    }
+
+    private func importTheme() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.message = "Choose an iTerm2 color scheme (.itermcolors)"
+        panel.begin { [weak self] r in
+            guard r == .OK else { return }
+            var added = Settings.shared.customThemes
+            var failed = 0
+            for url in panel.urls {
+                guard let data = try? Data(contentsOf: url),
+                      let theme = Theme.imported(from: data, name: url.deletingPathExtension().lastPathComponent) else {
+                    failed += 1
+                    continue
+                }
+                added.removeAll { $0.name == theme.name }
+                added.append(theme)
+            }
+            Settings.shared.customThemes = added
+            if failed > 0 { self?.alert("Some files weren't .itermcolors schemes and were skipped.") }
+        }
+    }
+
+    private func alert(_ text: String) {
+        guard let window else { return }
+        let a = NSAlert()
+        a.messageText = text
+        a.beginSheetModal(for: window, completionHandler: nil)
     }
 
     private func toggle(_ kp: ReferenceWritableKeyPath<Settings, Bool>) -> NSView {
@@ -797,14 +881,21 @@ final class ThemeGrid: FlippedView {
 
     init(current: Theme) {
         super.init(frame: .zero)
-        cards = Theme.all.map { ThemeCard(theme: $0, chrome: current, selected: $0.id == Settings.shared.themeID) }
+        cards = Theme.all.map { ThemeCard(theme: $0, chrome: current, selected: $0.id == Settings.shared.resolvedThemeID) }
         cards.forEach(addSubview)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    /// The ring follows the theme in use, which the system appearance may have changed.
+    func refreshSelection() {
+        for c in cards { c.selected = c.theme.id == Settings.shared.resolvedThemeID }
+        needsDisplay = true
+        subviews.forEach { $0.needsDisplay = true }
+    }
+
     func height(for width: CGFloat) -> CGFloat {
-        let rows = (Theme.all.count + ThemeGrid.columns - 1) / ThemeGrid.columns
+        let rows = (cards.count + ThemeGrid.columns - 1) / ThemeGrid.columns
         return CGFloat(rows) * ThemeGrid.cardH + CGFloat(rows - 1) * ThemeGrid.gap
     }
 
@@ -822,9 +913,9 @@ final class ThemeGrid: FlippedView {
 
 /// Miniature terminal drawn in a theme's own colors; hover previews it live, click applies it.
 final class ThemeCard: FlippedView {
-    private let theme: Theme
+    let theme: Theme
     private let chrome: Theme
-    private let selected: Bool
+    var selected: Bool
     private var hovering = false
     private var tracking: NSTrackingArea?
 
@@ -933,7 +1024,7 @@ final class ThemeCard: FlippedView {
     override func mouseUp(with event: NSEvent) {
         guard bounds.contains(convert(event.locationInWindow, from: nil)), !selected else { return }
         Settings.shared.previewThemeID = nil
-        Settings.shared.themeID = theme.id
+        Settings.shared.pick(theme: theme.id)
     }
 }
 

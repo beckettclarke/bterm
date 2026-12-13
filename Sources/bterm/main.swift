@@ -19,12 +19,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var quitPrompt: ConfirmPrompt?
     /// The shortcut assignments the menu bar was built with, so it is rebuilt only when they change.
     private var builtShortcuts: [String: String] = [:]
+    private var appearanceObserver: NSKeyValueObservation?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Checked before the updater or the first window store anything in UserDefaults.
         let firstLaunch = Onboarding.isFirstLaunch
         Updater.app.start()
         NSApp.mainMenu = buildMenu()
+        // Windows that follow the system appearance re-theme when it changes.
+        appearanceObserver = NSApp.observe(\.effectiveAppearance) { _, _ in
+            guard Settings.shared.followSystem else { return }
+            NotificationCenter.default.post(name: .btermSettingsChanged, object: nil)
+        }
         NotificationCenter.default.addObserver(forName: .btermSettingsChanged, object: nil, queue: .main) { [weak self] _ in
             guard let self, self.builtShortcuts != Settings.shared.shortcutOverrides else { return }
             NSApp.mainMenu = self.buildMenu()

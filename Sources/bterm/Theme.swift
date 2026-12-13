@@ -11,7 +11,7 @@ extension NSColor {
 }
 
 /// A complete visual identity: chrome colors plus the 16-color ANSI palette.
-struct Theme {
+struct Theme: Codable, Equatable {
     let id: String
     let name: String
     let isDark: Bool
@@ -27,6 +27,9 @@ struct Theme {
     let selection: UInt32
     let success: UInt32
     let ansi: [UInt32]
+
+    /// Imported from a file rather than shipped with bterm.
+    var isCustom: Bool { id.hasPrefix("imported:") }
 
     var bgColor: NSColor { NSColor(hex: bg) }
     var chromeColor: NSColor { NSColor(hex: chrome) }
@@ -47,9 +50,48 @@ struct Theme {
         }
     }
 
-    static let all: [Theme] = [vercel, github, supabase, vercelLight, githubLight]
+    static let builtIn: [Theme] = [vercel, github, supabase, vercelLight, githubLight]
+    static var all: [Theme] { builtIn + Settings.shared.customThemes }
 
     static func named(_ id: String) -> Theme { all.first { $0.id == id } ?? vercel }
+
+    /// A theme from an iTerm2 `.itermcolors` export: a plist of named colors with float components.
+    /// Chrome colors are derived from the background and foreground, since the file has none.
+    static func imported(from data: Data, name: String) -> Theme? {
+        guard let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let bg = color(dict["Background Color"]) else { return nil }
+        let fg = color(dict["Foreground Color"]) ?? (luminance(bg) > 0x7f7f7f ? 0x111111 : 0xeeeeee)
+        func ansi(_ i: Int) -> UInt32 { color(dict["Ansi \(i) Color"]) ?? vercel.ansi[i] }
+        let dark = luminance(bg) < 0x7f7f7f
+        let id = "imported:" + UUID().uuidString
+        return Theme(id: id, name: name, isDark: dark, bg: bg,
+                     chrome: blend(bg, fg, dark ? 0.04 : 0.02), panel: blend(bg, fg, dark ? 0.07 : 0.05),
+                     border: blend(bg, fg, dark ? 0.16 : 0.12), fg: fg, muted: blend(bg, fg, 0.6),
+                     hover: blend(bg, fg, dark ? 0.1 : 0.08), accent: fg,
+                     cursor: color(dict["Cursor Color"]) ?? fg, selection: color(dict["Selection Color"]) ?? blend(bg, ansi(4), 0.5),
+                     success: ansi(2), ansi: (0..<16).map(ansi))
+    }
+
+    /// `t` of the way from `a` to `b`, a channel at a time.
+    private static func blend(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 {
+        func channel(_ shift: UInt32) -> UInt32 {
+            let x = Double((a >> shift) & 0xff), y = Double((b >> shift) & 0xff)
+            return UInt32((x + (y - x) * t).rounded()) & 0xff
+        }
+        return (channel(16) << 16) | (channel(8) << 8) | channel(0)
+    }
+
+    private static func color(_ value: Any?) -> UInt32? {
+        guard let c = value as? [String: Any],
+              let r = c["Red Component"] as? Double, let g = c["Green Component"] as? Double,
+              let b = c["Blue Component"] as? Double else { return nil }
+        return (UInt32((r * 255).rounded()) << 16) | (UInt32((g * 255).rounded()) << 8) | UInt32((b * 255).rounded())
+    }
+
+    /// Perceived brightness of a color, 0...255.
+    private static func luminance(_ c: UInt32) -> UInt32 {
+        (0x2126 * ((c >> 16) & 0xff) + 0x7152 * ((c >> 8) & 0xff) + 0x0722 * (c & 0xff)) >> 16
+    }
 
     static let vercel = Theme(
         id: "vercel", name: "Vercel", isDark: true,
