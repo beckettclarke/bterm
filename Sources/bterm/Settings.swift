@@ -76,6 +76,34 @@ final class Settings {
     /// Suggest files and folders under the cursor while a path is typed at the prompt.
     var pathSuggestions: Bool { get { bool("pathSuggestions", true) } set { set("pathSuggestions", newValue) } }
 
+    // MARK: shortcuts
+
+    /// Reassigned menu keys by `Shortcut` id; actions missing from here use their default key.
+    var shortcutOverrides: [String: String] {
+        get { d.dictionary(forKey: "shortcuts") as? [String: String] ?? [:] }
+        set { d.set(newValue, forKey: "shortcuts"); notify() }
+    }
+
+    func shortcut(_ s: Shortcut) -> Shortcut.Key? {
+        shortcutOverrides[s.rawValue].flatMap(Shortcut.Key.init(encoded:))
+    }
+
+    /// Reassigns `s`, unassigning any other action that ends up with the same key.
+    func setShortcut(_ s: Shortcut, to key: Shortcut.Key?) {
+        var all = shortcutOverrides
+        if let key { all[s.rawValue] = key.encoded } else { all.removeValue(forKey: s.rawValue) }
+        for other in Shortcut.allCases where other != s {
+            let current = all[other.rawValue].flatMap(Shortcut.Key.init(encoded:)) ?? other.defaultKey
+            if let key, current == key { all[other.rawValue] = Shortcut.Key.none.encoded }
+        }
+        shortcutOverrides = all
+    }
+
+    func resetShortcuts() {
+        d.removeObject(forKey: "shortcuts")
+        notify()
+    }
+
     /// Monospaced families offered in the pickers: SF Mono, then the favourites, then every other
     /// installed fixed-pitch family in alphabetical order. Starts with the fonts every Mac has
     /// and is completed by `scanFonts` shortly after launch.
@@ -120,10 +148,13 @@ final class Settings {
 
     var displayFontName: String { fontName.isEmpty ? "SF Mono" : fontName }
 
+    /// Every preference `resetAll` clears.
+    static let allKeys = ["theme", "fontSize", "fontName", "cursor", "glass", "dimLevel", "smoothScroll", "cursorGlide",
+                          "optionAsMeta", "gpu", "restoreSession", "rerunCommands", "restoreMarker", "pathSuggestions",
+                          "shortcuts"]
+
     func resetAll() {
-        for k in ["theme", "fontSize", "fontName", "cursor", "glass", "dimLevel", "smoothScroll", "cursorGlide", "optionAsMeta", "gpu", "restoreSession", "rerunCommands", "restoreMarker", "pathSuggestions"] {
-            d.removeObject(forKey: k)
-        }
+        for k in Settings.allKeys { d.removeObject(forKey: k) }
         notify()
     }
 

@@ -17,12 +17,18 @@ enum AppInfo {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Set while the quit prompt is up, between `.terminateLater` and the reply.
     private var quitPrompt: ConfirmPrompt?
+    /// The shortcut assignments the menu bar was built with, so it is rebuilt only when they change.
+    private var builtShortcuts: [String: String] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Checked before the updater or the first window store anything in UserDefaults.
         let firstLaunch = Onboarding.isFirstLaunch
         Updater.app.start()
         NSApp.mainMenu = buildMenu()
+        NotificationCenter.default.addObserver(forName: .btermSettingsChanged, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.builtShortcuts != Settings.shared.shortcutOverrides else { return }
+            NSApp.mainMenu = self.buildMenu()
+        }
         NSApp.servicesProvider = self
         // Finder only lists the folder services once the system has rescanned apps for them,
         // which otherwise waits for a login. Ask for that rescan once per installed build.
@@ -263,9 +269,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             i.tag = tag
             return i
         }
+        /// A menu item whose key comes from Settings → Shortcuts.
+        func shortcutItem(_ title: String, _ action: Selector, _ shortcut: Shortcut, tag: Int = 0) -> NSMenuItem {
+            let k = shortcut.current
+            return item(title, action, k.isNone ? "" : k.key, k.isNone ? [] : k.mods, tag: tag)
+        }
 
         let C: NSEvent.ModifierFlags = .command
-        let CS: NSEvent.ModifierFlags = [.command, .shift]
         let CO: NSEvent.ModifierFlags = [.command, .option]
 
         _ = menu("bterm", [
@@ -282,41 +292,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ])
 
         _ = menu("Shell", [
-            item("New Window", #selector(newWindow(_:)), "n"),
-            item("New Tab", #selector(TerminalWindowController.newTab(_:)), "t"),
+            shortcutItem("New Window", #selector(newWindow(_:)), .newWindow),
+            shortcutItem("New Tab", #selector(TerminalWindowController.newTab(_:)), .newTab),
             item("Rename Tab…", #selector(TerminalWindowController.renameTab(_:))),
             .separator(),
-            item("Split Right", #selector(TerminalWindowController.splitRight(_:)), "d"),
-            item("Split Down", #selector(TerminalWindowController.splitDown(_:)), "d", CS),
+            shortcutItem("Split Right", #selector(TerminalWindowController.splitRight(_:)), .splitRight),
+            shortcutItem("Split Down", #selector(TerminalWindowController.splitDown(_:)), .splitDown),
             .separator(),
-            item("Close Pane", #selector(TerminalWindowController.closePane(_:)), "w"),
-            item("Close Window", #selector(NSWindow.performClose(_:)), "w", CS),
+            shortcutItem("Close Pane", #selector(TerminalWindowController.closePane(_:)), .closePane),
+            shortcutItem("Close Window", #selector(NSWindow.performClose(_:)), .closeWindow),
         ])
 
-        let find = item("Find…", #selector(NSResponder.performTextFinderAction(_:)), "f")
+        let find = shortcutItem("Find…", #selector(NSResponder.performTextFinderAction(_:)), .find)
         find.tag = NSTextFinder.Action.showFindInterface.rawValue
         let findNext = item("Find Next", #selector(NSResponder.performTextFinderAction(_:)), "g")
         findNext.tag = NSTextFinder.Action.nextMatch.rawValue
-        let findPrev = item("Find Previous", #selector(NSResponder.performTextFinderAction(_:)), "g", CS)
+        let findPrev = item("Find Previous", #selector(NSResponder.performTextFinderAction(_:)), "g", [.command, .shift])
         findPrev.tag = NSTextFinder.Action.previousMatch.rawValue
         _ = menu("Edit", [
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
             .separator(),
-            item("Clear Buffer", #selector(TerminalWindowController.clearBuffer(_:)), "k"),
+            shortcutItem("Clear Buffer", #selector(TerminalWindowController.clearBuffer(_:)), .clearBuffer),
             .separator(),
             find, findNext, findPrev,
         ])
 
+        let palette = shortcutItem("Command Palette", #selector(TerminalWindowController.showPalette(_:)), .palette)
+        // ⌘P and ⇧⌘P both open it, whichever the palette key is.
+        let paletteShifted = item("Command Palette", #selector(TerminalWindowController.showPalette(_:)),
+                                  palette.keyEquivalent, palette.keyEquivalentModifierMask.symmetricDifference(.shift))
         _ = menu("View", [
-            item("Command Palette", #selector(TerminalWindowController.showPalette(_:)), "p"),
-            item("Command Palette", #selector(TerminalWindowController.showPalette(_:)), "p", CS).hiddenAlternate(),
+            palette, paletteShifted.hiddenAlternate(),
             .separator(),
-            item("Bigger", #selector(TerminalWindowController.biggerFont(_:)), "="),
+            shortcutItem("Bigger", #selector(TerminalWindowController.biggerFont(_:)), .biggerFont),
             item("Bigger", #selector(TerminalWindowController.biggerFont(_:)), "+").hiddenAlternate(),
-            item("Smaller", #selector(TerminalWindowController.smallerFont(_:)), "-"),
-            item("Actual Size", #selector(TerminalWindowController.resetFont(_:)), "0"),
+            shortcutItem("Smaller", #selector(TerminalWindowController.smallerFont(_:)), .smallerFont),
+            shortcutItem("Actual Size", #selector(TerminalWindowController.resetFont(_:)), .resetFont),
             .separator(),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
@@ -325,10 +338,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),
             .separator(),
-            item("Show Next Tab", #selector(TerminalWindowController.nextTab(_:)), "]", CS),
-            item("Show Previous Tab", #selector(TerminalWindowController.previousTab(_:)), "[", CS),
-            item("Next Pane", #selector(TerminalWindowController.nextPane(_:)), "]"),
-            item("Previous Pane", #selector(TerminalWindowController.previousPane(_:)), "["),
+            shortcutItem("Show Next Tab", #selector(TerminalWindowController.nextTab(_:)), .nextTab),
+            shortcutItem("Show Previous Tab", #selector(TerminalWindowController.previousTab(_:)), .previousTab),
+            shortcutItem("Next Pane", #selector(TerminalWindowController.nextPane(_:)), .nextPane),
+            shortcutItem("Previous Pane", #selector(TerminalWindowController.previousPane(_:)), .previousPane),
             item("Pane Left", #selector(TerminalWindowController.paneLeft(_:)), String(UnicodeScalar(NSLeftArrowFunctionKey)!), CO),
             item("Pane Right", #selector(TerminalWindowController.paneRight(_:)), String(UnicodeScalar(NSRightArrowFunctionKey)!), CO),
             item("Pane Up", #selector(TerminalWindowController.paneUp(_:)), String(UnicodeScalar(NSUpArrowFunctionKey)!), CO),
@@ -345,6 +358,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.helpMenu = menu("Help", [
             item("Show Onboarding", #selector(showOnboarding(_:))),
         ])
+        builtShortcuts = Settings.shared.shortcutOverrides
         return main
     }
 }

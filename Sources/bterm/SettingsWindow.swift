@@ -25,7 +25,7 @@ extension NSControl {
     }
 }
 
-private func label(_ text: String, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor) -> NSTextField {
+func label(_ text: String, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor) -> NSTextField {
     let l = NSTextField(labelWithString: text)
     l.font = .systemFont(ofSize: size, weight: weight)
     l.textColor = color
@@ -57,20 +57,21 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     static let shared = SettingsWindowController()
 
     private enum Page: Int, CaseIterable {
-        case appearance, text, motion, advanced, about
+        case appearance, text, motion, shortcuts, advanced, about
 
         var title: String {
-            ["Appearance", "Text", "Cursor & Motion", "Advanced", "About"][rawValue]
+            ["Appearance", "Text", "Cursor & Motion", "Shortcuts", "Advanced", "About"][rawValue]
         }
         var subtitle: String {
             ["Theme and window material.",
              "Typeface and size used in every terminal.",
              "Caret shape and the animations around it.",
-             "Keyboard behaviour and rendering.",
+             "Keys for menu actions. Click one, then press the keys you want; ⌫ removes it.",
+             "Keyboard behaviour, notifications and rendering.",
              "Version, update channel and credits."][rawValue]
         }
         var symbol: String {
-            ["paintpalette", "textformat", "cursorarrow.motionlines", "keyboard", "info.circle"][rawValue]
+            ["paintpalette", "textformat", "cursorarrow.motionlines", "keyboard", "slider.horizontal.3", "info.circle"][rawValue]
         }
     }
 
@@ -84,7 +85,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private var appearanceKey = ""
     private var observer: NSObjectProtocol?
 
-    static let size = NSSize(width: 800, height: 580)
+    static let size = NSSize(width: 800, height: 640)
     static let sidebarWidth: CGFloat = 210
 
     private init() {
@@ -178,8 +179,22 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         sidebar.select(p.rawValue, animated: animated)
         refreshers.removeAll()
 
-        let v = build(p)
-        v.frame = content.bounds
+        let built = build(p)
+        // Pages taller than the window scroll; the rest fill it as before.
+        let v: NSView
+        if let page = built as? SettingsPage, page.contentHeight > content.bounds.height {
+            let scroll = NSScrollView(frame: content.bounds)
+            scroll.hasVerticalScroller = true
+            scroll.autohidesScrollers = true
+            scroll.drawsBackground = false
+            scroll.backgroundColor = .clear
+            page.frame = NSRect(x: 0, y: 0, width: content.bounds.width, height: page.contentHeight)
+            scroll.documentView = page
+            v = scroll
+        } else {
+            v = built
+            v.frame = content.bounds
+        }
         let old = pageView
         pageView = v
         content.addSubview(v)
@@ -215,10 +230,25 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         case .appearance: buildAppearance(page)
         case .text: buildText(page)
         case .motion: buildMotion(page)
+        case .shortcuts: buildShortcuts(page)
         case .advanced: buildAdvanced(page)
         case .about: buildAbout(page)
         }
         return page
+    }
+
+    private func buildShortcuts(_ page: SettingsPage) {
+        let grid = ShortcutGrid(theme: page.theme)
+        page.add(grid, height: grid.height(for: page.contentWidth), spacing: 0)
+        refreshers.append { [weak grid] in grid?.refresh() }
+
+        page.section("Reset")
+        let card = SettingsCard(theme: page.theme)
+        let button = NSButton(title: "Reset…", target: nil, action: nil)
+        button.bezelStyle = .rounded
+        button.onAction { [weak self] _ in self?.confirmReset("Restore the default shortcuts?") { Settings.shared.resetShortcuts() } }
+        card.addRow(title: "Default keys", detail: "Every action goes back to the key it shipped with.", control: button)
+        page.add(card, height: card.height)
     }
 
     private func buildAppearance(_ page: SettingsPage) {
@@ -304,7 +334,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let reset = SettingsCard(theme: t)
         let button = NSButton(title: "Reset…", target: nil, action: nil)
         button.bezelStyle = .rounded
-        button.onAction { [weak self] _ in self?.confirmReset() }
+        button.onAction { [weak self] _ in self?.confirmReset("Restore default settings?") { Settings.shared.resetAll() } }
         reset.addRow(title: "Restore defaults", detail: "Theme, font, cursor and all toggles.", control: button)
         page.add(reset, height: reset.height)
     }
@@ -339,15 +369,15 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         return sw
     }
 
-    private func confirmReset() {
+    private func confirmReset(_ message: String, then action: @escaping () -> Void) {
         guard let window else { return }
         let a = NSAlert()
-        a.messageText = "Restore default settings?"
+        a.messageText = message
         a.informativeText = "Your terminals keep running; only preferences change."
         a.addButton(withTitle: "Reset")
         a.addButton(withTitle: "Cancel")
         a.beginSheetModal(for: window) { r in
-            if r == .alertFirstButtonReturn { Settings.shared.resetAll() }
+            if r == .alertFirstButtonReturn { action() }
         }
     }
 }
@@ -493,6 +523,9 @@ final class SettingsPage: FlippedView {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Height of everything added so far, for the window to decide whether the page scrolls.
+    var contentHeight: CGFloat { y }
 
     func add(_ v: NSView, height: CGFloat, spacing: CGFloat = 12) {
         y += spacing
