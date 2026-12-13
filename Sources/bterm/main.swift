@@ -33,7 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Finder only lists the folder services once the system has rescanned apps for them,
         // which otherwise waits for a login. Ask for that rescan once per installed build.
         refreshServicesIfNeeded()
-        let first = restoreSession() ?? openWindow(cwd: nil)
+        // Folders named on the command line (`bterm ~/project`) open instead of a blank window.
+        let paths = Self.foldersInArguments()
+        let first = restoreSession() ?? paths.last.map { openWindow(cwd: $0) } ?? openWindow(cwd: nil)
+        for path in paths.dropLast() { openWindow(cwd: path) }
         // `restoreSession` took the file off disk; write the restored state back straight away.
         Session.save()
         Session.startAutosave()
@@ -168,13 +171,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return .terminateLater
     }
 
-    /// Open folders dropped on the Dock icon (or `open -a bterm <dir>`) in a new window.
+    /// Open folders dropped on the Dock icon (or `open -a bterm <dir>`) in a new window, and
+    /// `bterm://` links wherever they ask.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
+            if url.scheme == "bterm" { open(link: url); continue }
             var isDir: ObjCBool = false
             FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
             openWindow(cwd: isDir.boolValue ? url.path : url.deletingLastPathComponent().path)
         }
+    }
+
+    /// `bterm://window?path=/x` opens a folder in a new window, `bterm://tab?path=/x` in a tab of the
+    /// front window; a bare `bterm:///x/y` is a folder in a new window.
+    private func open(link: URL) {
+        let path = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?
+            .first { $0.name == "path" }?.value ?? link.path
+        guard !path.isEmpty else { return }
+        if link.host == "tab" {
+            let front = NSApp.keyWindow?.windowController as? TerminalWindowController
+                ?? TerminalWindowController.all.last { $0.window?.isVisible == true }
+            if let front {
+                front.window?.makeKeyAndOrderFront(nil)
+                front.addTab(cwd: path, animated: true)
+            } else {
+                openWindow(cwd: path)
+            }
+        } else {
+            openWindow(cwd: path)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Folders among the command-line arguments. Arguments that aren't folders, and the values of
+    /// `-setting value` overrides, don't count.
+    static func foldersInArguments() -> [String] {
+        var paths: [String] = []
+        var skip = false
+        for arg in CommandLine.arguments.dropFirst() {
+            if skip { skip = false; continue }
+            if arg.hasPrefix("-") { skip = true; continue }
+            var isDir: ObjCBool = false
+            if FileManager.default.fileExists(atPath: arg, isDirectory: &isDir), isDir.boolValue { paths.append(arg) }
+        }
+        return paths
     }
 
     private func refreshServicesIfNeeded() {
