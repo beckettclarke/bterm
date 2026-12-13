@@ -39,10 +39,9 @@ enum ProcInfo {
         _ = argument()
         while offset < data.count, data[offset] == 0 { offset += 1 }
         guard let first = argument() else { return nil }
-        let titleParts = first.split(whereSeparator: \.isWhitespace)
-        if titleParts.count > 1 {
-            return titleParts.map { shellEscape(String($0)) }.joined(separator: " ")
-        }
+        // A program that rewrote its title to a whole command line ("vim 'my file.txt'") keeps
+        // its quoting only as typed, so it goes back verbatim instead of word by word.
+        if first.contains(where: \.isWhitespace) { return first }
         let rest = (1..<argc).compactMap { _ in argument() }
         return ([first] + rest).map(shellEscape).joined(separator: " ")
     }
