@@ -3,6 +3,7 @@ import SwiftTerm
 
 extension Notification.Name {
     static let btermSettingsChanged = Notification.Name("btermSettingsChanged")
+    static let btermFontsChanged = Notification.Name("btermFontsChanged")
 }
 
 enum CursorShape: String, CaseIterable {
@@ -75,22 +76,46 @@ final class Settings {
     /// Suggest files and folders under the cursor while a path is typed at the prompt.
     var pathSuggestions: Bool { get { bool("pathSuggestions", true) } set { set("pathSuggestions", newValue) } }
 
-    /// Monospaced families offered in the palette; only installed ones are listed.
-    static let fontCandidates = ["SF Mono", "Geist Mono", "JetBrains Mono", "Berkeley Mono",
+    /// Monospaced families offered in the pickers: SF Mono, then the favourites, then every other
+    /// installed fixed-pitch family in alphabetical order. Starts with the fonts every Mac has
+    /// and is completed by `scanFonts` shortly after launch.
+    static let fontCandidates = ["Geist Mono", "JetBrains Mono", "Berkeley Mono",
                                  "Fira Code", "Cascadia Code", "IBM Plex Mono", "Menlo", "Monaco"]
+    static private(set) var installedFonts: [String] = ["SF Mono", "Menlo", "Monaco"]
 
-    static var installedFonts: [String] {
-        let families = Set(NSFontManager.shared.availableFontFamilies)
-        return fontCandidates.filter { $0 == "SF Mono" || families.contains($0) }
+    /// Asks the font system which families are fixed-pitch. The first scan takes a noticeable
+    /// moment, so it runs off the main thread; a `.btermFontsChanged` notification follows.
+    static func scanFonts() {
+        DispatchQueue.global(qos: .utility).async {
+            let manager = NSFontManager.shared
+            let fixedPitch = NSFontTraitMask.fixedPitchFontMask.rawValue
+            let mono = manager.availableFontFamilies.filter { family in
+                (manager.availableMembers(ofFontFamily: family) ?? []).contains {
+                    $0.count > 3 && ((($0[3] as? NSNumber)?.uintValue ?? 0) & fixedPitch) != 0
+                }
+            }
+            let favourites = fontCandidates.filter(mono.contains)
+            let rest = mono.filter { !fontCandidates.contains($0) }
+                .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            DispatchQueue.main.async {
+                installedFonts = ["SF Mono"] + favourites + rest
+                NotificationCenter.default.post(name: .btermFontsChanged, object: nil)
+            }
+        }
     }
 
-    var font: NSFont {
-        let name = fontName
-        if !name.isEmpty, name != "SF Mono",
-           let f = NSFontManager.shared.font(withFamily: name, traits: [], weight: 5, size: fontSize) {
-            return f
+    var font: NSFont { Self.monoFont(family: fontName, size: fontSize) }
+
+    /// The regular face of an installed monospaced family; SF Mono is the system's, not a family.
+    static func monoFont(family: String, size: CGFloat) -> NSFont {
+        if !family.isEmpty, family != "SF Mono" {
+            let manager = NSFontManager.shared
+            if let f = manager.font(withFamily: family, traits: .fixedPitchFontMask, weight: 5, size: size)
+                ?? manager.font(withFamily: family, traits: [], weight: 5, size: size) {
+                return f
+            }
         }
-        return NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        return NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
     }
 
     var displayFontName: String { fontName.isEmpty ? "SF Mono" : fontName }

@@ -38,11 +38,8 @@ func fontPopUp() -> NSPopUpButton {
     let fonts = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 190, height: 26), pullsDown: false)
     for f in Settings.installedFonts {
         fonts.addItem(withTitle: f)
-        let font = f == "SF Mono" ? NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-            : (NSFont(name: f, size: 13) ?? NSFontManager.shared.font(withFamily: f, traits: [], weight: 5, size: 13))
-        if let font {
-            fonts.lastItem?.attributedTitle = NSAttributedString(string: f, attributes: [.font: font])
-        }
+        let font = Settings.monoFont(family: f, size: 13)
+        fonts.lastItem?.attributedTitle = NSAttributedString(string: f, attributes: [.font: font])
     }
     fonts.selectItem(withTitle: Settings.shared.displayFontName)
     fonts.onAction { c in
@@ -118,6 +115,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
         observer = NotificationCenter.default.addObserver(forName: .btermSettingsChanged, object: nil, queue: .main) { [weak self] _ in
             self?.settingsChanged()
+        }
+        // The font list lands a moment after launch; a Text page already open picks it up.
+        NotificationCenter.default.addObserver(forName: .btermFontsChanged, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.page == .text else { return }
+            self.show(page: .text, animated: false)
         }
     }
 

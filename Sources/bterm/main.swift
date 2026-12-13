@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // `restoreSession` took the file off disk; write the restored state back straight away.
         Session.save()
         Session.startAutosave()
+        Settings.scanFonts()
         NSApp.activate(ignoringOtherApps: true)
         if firstLaunch { Onboarding.present(in: first) }
 
