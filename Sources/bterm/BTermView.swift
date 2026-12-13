@@ -12,6 +12,10 @@ final class BTermView: LocalProcessTerminalView {
     var onBlur: ((BTermView) -> Void)?
     /// A full-screen program took over the screen.
     var onEnterAlternateScreen: (() -> Void)?
+    /// The right-click menu; the window controller builds it.
+    var onContextMenu: ((BTermView) -> NSMenu?)?
+    /// Asked before a multi-line paste goes to a shell that can't take it safely; call back with the answer.
+    var onPasteCheck: ((String, @escaping (Bool) -> Void) -> Void)?
 
     /// When a key was last typed into this terminal, to tell typing from output.
     var lastTypedAt: CFTimeInterval = 0
@@ -361,6 +365,36 @@ final class BTermView: LocalProcessTerminalView {
         if !isRunningCommand { send([0x0c]) }
     }
 
+    // MARK: menu and paste
+
+    /// The pane's menu, unless a program is reading the mouse itself (vim and friends).
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard terminal.mouseMode == .off else { return nil }
+        return onContextMenu?(self)
+    }
+
+    override func paste(_ sender: Any?) {
+        guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
+        sendPaste(text)
+    }
+
+    /// Sends text as a paste, wrapped for programs that asked for bracketed paste. A shell without
+    /// it would run every line of a multi-line paste, so those are checked first.
+    func sendPaste(_ text: String) {
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        if Settings.shared.warnOnPaste, !terminal.bracketedPasteMode, lines.count > 1 {
+            onPasteCheck?(text) { [weak self] ok in if ok { self?.bracketedPaste(text) } }
+            return
+        }
+        bracketedPaste(text)
+    }
+
+    private func bracketedPaste(_ text: String) {
+        if terminal.bracketedPasteMode { send(EscapeSequences.bracketedPasteStart) }
+        send(txt: text)
+        if terminal.bracketedPasteMode { send(EscapeSequences.bracketedPasteEnd) }
+    }
+
     // MARK: drag & drop
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
@@ -381,7 +415,7 @@ final class BTermView: LocalProcessTerminalView {
             return true
         }
         if let s = pb.string(forType: .string) {
-            send(txt: s)
+            sendPaste(s)
             return true
         }
         return false

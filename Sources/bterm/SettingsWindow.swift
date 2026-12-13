@@ -326,6 +326,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                     control: toggle(\.pathSuggestions))
         card.addRow(title: "Option as Meta", detail: "Send Esc-prefixed keys; turn off to type ⌥ characters.",
                     control: toggle(\.optionAsMeta))
+        card.addRow(title: "Confirm multi-line paste", detail: "A shell that can't take a paste as one piece would run each line.",
+                    control: toggle(\.warnOnPaste))
         card.addRow(title: "GPU renderer", detail: "Metal rendering for heavy output. Disables cursor glide.",
                     control: toggle(\.gpu))
         page.add(card, height: card.height)

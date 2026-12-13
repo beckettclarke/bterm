@@ -282,6 +282,49 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         pane.onActivity = { [weak self] p in self?.paneActivity(p) }
         pane.onCommandFinished = { [weak self] p, code, duration, name in self?.commandFinished(p, code: code, duration: duration, name: name) }
         pane.onBell = { [weak self] p in self?.bellRang(p) }
+        pane.term.onContextMenu = { [weak self] term in self.map { $0.menu(for: term) } }
+        pane.term.onPasteCheck = { [weak self, weak pane] text, answer in
+            guard let self, let pane else { return answer(false) }
+            self.confirmPaste(text, in: pane, answer: answer)
+        }
+    }
+
+    private func menu(for term: BTermView) -> NSMenu {
+        // A right-click also brings the pane forward, like a click would.
+        if let pane = term.superview as? PaneView, pane !== focusedPane { focus(pane) }
+        let selection = term.getSelection()?.isEmpty == false
+        let m = NSMenu()
+        m.autoenablesItems = false
+        m.addItem(ActionMenuItem("Copy", symbol: "doc.on.doc", enabled: selection) { term.copy(m) })
+        m.addItem(ActionMenuItem("Paste", symbol: "doc.on.clipboard",
+                                 enabled: NSPasteboard.general.string(forType: .string)?.isEmpty == false) { term.paste(m) })
+        m.addItem(.separator())
+        m.addItem(ActionMenuItem("Select All", symbol: "text.cursor") { term.selectAll() })
+        m.addItem(ActionMenuItem("Select Command Output", symbol: "square.text.square") { [weak self] in
+            self?.selectCommandOutput(nil)
+        })
+        m.addItem(ActionMenuItem("Clear Buffer", symbol: "eraser") { term.clearBuffer() })
+        m.addItem(.separator())
+        m.addItem(ActionMenuItem("Split Right", symbol: "rectangle.split.2x1") { [weak self] in self?.split(vertical: true) })
+        m.addItem(ActionMenuItem("Split Down", symbol: "rectangle.split.1x2") { [weak self] in self?.split(vertical: false) })
+        m.addItem(ActionMenuItem("Zoom Pane", symbol: "arrow.up.left.and.arrow.down.right") { [weak self] in self?.toggleZoom() })
+        m.addItem(.separator())
+        m.addItem(ActionMenuItem("Move Pane to New Tab", symbol: "square.on.square",
+                                 enabled: current?.panes.count ?? 0 > 1) { [weak self] in self?.movePaneToNewTab() })
+        m.addItem(ActionMenuItem("Move Pane to New Window", symbol: "macwindow",
+                                 enabled: current?.panes.count ?? 0 > 1) { [weak self] in self?.movePaneToNewWindow() })
+        m.addItem(.separator())
+        m.addItem(ActionMenuItem("Close Pane", symbol: "xmark") { [weak self] in self?.closePane(nil) })
+        return m
+    }
+
+    /// A multi-line paste into a shell that would run each line: ask first.
+    private func confirmPaste(_ text: String, in pane: PaneView, answer: @escaping (Bool) -> Void) {
+        guard window != nil else { return answer(true) }
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).count
+        ConfirmPrompt.present(in: self, title: "Paste \(lines) lines?",
+                              message: "This shell would run each line as a command.",
+                              confirmTitle: "Paste", key: .commandReturn, completion: answer)
     }
 
     /// Whether the user can see `pane` right now: bterm is frontmost, its window is key and its

@@ -76,6 +76,10 @@ final class Settings {
     /// Suggest files and folders under the cursor while a path is typed at the prompt.
     var pathSuggestions: Bool { get { bool("pathSuggestions", true) } set { set("pathSuggestions", newValue) } }
 
+    /// Ask before pasting more than one line into a shell without bracketed paste, where every
+    /// line would run.
+    var warnOnPaste: Bool { get { bool("warnOnPaste", true) } set { set("warnOnPaste", newValue) } }
+
     // MARK: notifications
 
     /// A system notification when a command ends, if it ran at least `notifyAfter` seconds and
@@ -163,7 +167,7 @@ final class Settings {
     /// Every preference `resetAll` clears.
     static let allKeys = ["theme", "fontSize", "fontName", "cursor", "glass", "dimLevel", "smoothScroll", "cursorGlide",
                           "optionAsMeta", "gpu", "restoreSession", "rerunCommands", "restoreMarker", "pathSuggestions",
-                          "notifyCommands", "notifyAfter", "notifyBell", "shortcuts"]
+                          "notifyCommands", "notifyAfter", "notifyBell", "warnOnPaste", "shortcuts"]
 
     func resetAll() {
         for k in Settings.allKeys { d.removeObject(forKey: k) }
