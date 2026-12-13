@@ -63,6 +63,8 @@ final class TabItemView: NSView, NSTextFieldDelegate {
         label.fontSize = TabItemView.font.pointSize
         label.truncationMode = .end
         label.alignmentMode = .left
+        setAccessibilityElement(true)
+        setAccessibilityRole(.radioButton)
         closeX.lineWidth = 1.4
         closeX.lineCap = .round
         closeX.fillColor = nil
@@ -119,6 +121,7 @@ final class TabItemView: NSView, NSTextFieldDelegate {
         let fg = selected || hovering ? theme.fgColor : theme.mutedColor
         let renaming = renameField != nil
         label.string = info.title
+        setAccessibilityLabel(selected ? "\(info.title), selected tab" : info.title)
         label.foregroundColor = fg.cgColor
         label.opacity = renaming ? 0 : 1
         pill.backgroundColor = (hovering || dragging || renaming ? theme.hoverColor : .clear).cgColor
@@ -158,6 +161,11 @@ final class TabItemView: NSView, NSTextFieldDelegate {
                                owner: self, userInfo: nil)
         addTrackingArea(t)
         tracking = t
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onSelect?()
+        return true
     }
 
     override func mouseEntered(with event: NSEvent) { hovering = true; refresh() }
@@ -260,9 +268,12 @@ final class ChromeButton: NSView {
     private var theme = Settings.shared.theme
     private var tracking: NSTrackingArea?
 
-    init(symbol: String) {
+    init(symbol: String, label: String) {
         self.symbol = symbol
         super.init(frame: .zero)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(label)
         wantsLayer = true
         bg.cornerRadius = 7
         layer?.addSublayer(bg)
@@ -303,6 +314,11 @@ final class ChromeButton: NSView {
         tracking = t
     }
 
+    override func accessibilityPerformPress() -> Bool {
+        onClick?()
+        return true
+    }
+
     override func mouseEntered(with event: NSEvent) { hovering = true; refresh() }
     override func mouseExited(with event: NSEvent) { hovering = false; refresh() }
     override func mouseDown(with event: NSEvent) {
@@ -327,6 +343,9 @@ final class PaletteTrigger: NSView {
     func applyTheme(_ t: Theme) { theme = t; needsDisplay = true }
 
     override func draw(_ dirtyRect: NSRect) {
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel("Search commands")
         let r = bounds.insetBy(dx: 0.5, dy: 0.5)
         let path = NSBezierPath(roundedRect: r, xRadius: 7, yRadius: 7)
         (hovering ? theme.hoverColor : theme.bgColor).setFill()
@@ -406,9 +425,9 @@ final class TabBarView: NSControl {
     private var selectedID: UUID?
     private let indicator = CALayer()
     private let bottomLine = CALayer()
-    private let addButton = ChromeButton(symbol: "plus")
+    private let addButton = ChromeButton(symbol: "plus", label: "New Tab")
     /// Lists the tabs that don't fit on the bar.
-    private let overflowButton = ChromeButton(symbol: "chevron.down")
+    private let overflowButton = ChromeButton(symbol: "chevron.down", label: "More tabs")
     private let trigger = PaletteTrigger()
     private var theme = Settings.shared.theme
     private var dragOrigin: CGFloat = 0

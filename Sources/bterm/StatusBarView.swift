@@ -51,6 +51,8 @@ final class StatusBarView: NSView {
         left[2].set(branch.map { Segment(symbol: "arrow.triangle.branch", text: $0) })
         // Shown by a shell with bterm's integration, until the next command starts.
         left[3].set(exitCode.flatMap { $0 == 0 ? nil : Segment(symbol: "xmark.circle", text: "exit \($0)", mono: true, isError: true) })
+        setAccessibilityElement(true)
+        setAccessibilityLabel("Status: " + (left.compactMap { $0.segment?.text } + right.compactMap { $0.segment?.text }).joined(separator: ", "))
         right[0].set(Segment(symbol: nil, text: "\(cols) × \(rows)", mono: true))
         right[1].set(Segment(symbol: nil, text: "UTF-8"))
         needsLayout = true
@@ -124,7 +126,7 @@ final class SegmentView: NSView {
     var theme = Settings.shared.theme { didSet { render() } }
     private let label = NSTextField(labelWithString: "")
     private let icon = NSImageView()
-    private var segment: StatusBarView.Segment?
+    var segment: StatusBarView.Segment?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
