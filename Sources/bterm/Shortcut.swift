@@ -7,6 +7,7 @@ enum Shortcut: String, CaseIterable {
     case clearBuffer, palette, find, zoomPane, reopenTab
     case previousPrompt, nextPrompt, selectCommandOutput
     case movePaneToNewTab, movePaneToNewWindow
+    case resizePaneLeft, resizePaneRight, resizePaneUp, resizePaneDown
     case biggerFont, smallerFont, resetFont
 
     struct Key: Equatable {
@@ -36,6 +37,10 @@ enum Shortcut: String, CaseIterable {
         case .selectCommandOutput: return "Select Command Output"
         case .movePaneToNewTab: return "Move Pane to New Tab"
         case .movePaneToNewWindow: return "Move Pane to New Window"
+        case .resizePaneLeft: return "Grow Pane Left"
+        case .resizePaneRight: return "Grow Pane Right"
+        case .resizePaneUp: return "Grow Pane Up"
+        case .resizePaneDown: return "Grow Pane Down"
         case .biggerFont: return "Bigger Text"
         case .smallerFont: return "Smaller Text"
         case .resetFont: return "Reset Text Size"
@@ -46,7 +51,8 @@ enum Shortcut: String, CaseIterable {
     var group: String {
         switch self {
         case .newTab, .newWindow, .closePane, .closeWindow, .reopenTab: return "Shell"
-        case .splitRight, .splitDown, .zoomPane, .nextPane, .previousPane, .movePaneToNewTab, .movePaneToNewWindow: return "Panes"
+        case .splitRight, .splitDown, .zoomPane, .nextPane, .previousPane, .movePaneToNewTab, .movePaneToNewWindow,
+             .resizePaneLeft, .resizePaneRight, .resizePaneUp, .resizePaneDown: return "Panes"
         case .nextTab, .previousTab: return "Tabs"
         case .clearBuffer, .palette, .find, .previousPrompt, .nextPrompt, .selectCommandOutput: return "Terminal"
         case .biggerFont, .smallerFont, .resetFont: return "View"
@@ -78,6 +84,10 @@ enum Shortcut: String, CaseIterable {
         case .selectCommandOutput: return Key(key: "a", mods: CS)
         case .movePaneToNewTab: return Key(key: "\r", mods: CO)
         case .movePaneToNewWindow: return Key(key: "n", mods: CO)
+        case .resizePaneLeft: return Key(key: "\u{f702}", mods: [.control, .option, .command])
+        case .resizePaneRight: return Key(key: "\u{f703}", mods: [.control, .option, .command])
+        case .resizePaneUp: return Key(key: "\u{f700}", mods: [.control, .option, .command])
+        case .resizePaneDown: return Key(key: "\u{f701}", mods: [.control, .option, .command])
         case .biggerFont: return Key(key: "=", mods: C)
         case .smallerFont: return Key(key: "-", mods: C)
         case .resetFont: return Key(key: "0", mods: C)

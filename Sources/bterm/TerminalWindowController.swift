@@ -8,6 +8,8 @@ final class TermTab {
     var hasActivity = false
     /// Set by renaming the tab; otherwise the title follows the focused pane.
     var customTitle: String?
+    /// The pane shown alone while zoomed; the others stay in the tree, hidden.
+    weak var zoomed: PaneView?
     var panes: [PaneView] { container.panes }
     var title: String { customTitle ?? (focused ?? panes.first)?.shortTitle ?? "shell" }
 }
@@ -343,12 +345,23 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     private func remove(pane: PaneView) {
         guard let tab = tab(of: pane) else { return }
         if !pane.exited { pane.terminate() }
+        let index = tab.panes.firstIndex(of: pane) ?? 0
+        guard detach(pane) else { closeTab(id: tab.id, confirmed: true); return }
+        // Focus the pane that took its place.
+        let remaining = tab.panes
+        let next = remaining[min(index, remaining.count - 1)]
+        if tab === current { focus(next) } else { tab.focused = next }
+        for p in remaining { p.setDimmed(remaining.count > 1 && p !== next) }
+    }
+
+    /// Takes `pane` out of its tab's tree without stopping its shell, collapsing single-child
+    /// splits. False when it was the tab's only pane and there is nothing left to show.
+    @discardableResult
+    private func detach(_ pane: PaneView) -> Bool {
+        guard let tab = tab(of: pane) else { return false }
+        if tab.zoomed === pane { setZoom(tab, to: nil) }
         let siblings = tab.panes
-        guard siblings.count > 1, let split = pane.superview as? PaneSplitView else {
-            closeTab(id: tab.id, confirmed: true)
-            return
-        }
-        let idx = siblings.firstIndex(of: pane) ?? 0
+        guard siblings.count > 1, let split = pane.superview as? PaneSplitView else { return false }
         pane.removeFromSuperview()
         if split.arrangedSubviews.count == 1, let only = split.arrangedSubviews.first {
             only.removeFromSuperview()
@@ -363,10 +376,76 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         } else {
             split.equalize()
         }
-        let remaining = tab.panes
-        let next = remaining[min(idx, remaining.count - 1)]
-        if tab === current { focus(next) } else { tab.focused = next }
-        for p in remaining { p.setDimmed(remaining.count > 1 && p !== next) }
+        return true
+    }
+
+    // MARK: zoom, move and resize
+
+    /// Shows the focused pane alone in its tab (or everything again when it already is).
+    func toggleZoom() {
+        guard let tab = current, let pane = focusedPane ?? tab.panes.first else { return }
+        setZoom(tab, to: tab.zoomed === pane ? nil : pane)
+    }
+
+    /// Hides every pane but `pane` in place, so the splits and their sizes come back as they were.
+    private func setZoom(_ tab: TermTab, to pane: PaneView?) {
+        tab.zoomed = pane
+        for p in tab.panes {
+            p.isHidden = pane != nil && p !== pane
+            p.setDimmed(false)
+        }
+        tab.container.needsLayout = true
+        func relayout(_ v: NSView) {
+            v.needsLayout = true
+            v.subviews.forEach(relayout)
+        }
+        relayout(tab.container)
+        if let pane { focus(pane) } else { focus(tab.focused) }
+        refreshInfo(animated: false)
+        if pane != nil { showToast("Zoomed pane · \(Shortcut.zoomPane.label) restores", symbol: "arrow.up.left.and.arrow.down.right") }
+    }
+
+    /// Moves the focused pane, still running, into a tab of its own right after this one.
+    func movePaneToNewTab() {
+        guard let tab = current, let pane = focusedPane, detach(pane) else { return }
+        let fresh = TermTab()
+        fresh.container.root = pane
+        fresh.focused = pane
+        let at = (tabs.firstIndex { $0 === tab } ?? 0) + 1
+        tabs.insert(fresh, at: at)
+        show(fresh, animated: true)
+    }
+
+    /// Moves the focused pane, still running, into a window of its own.
+    func movePaneToNewWindow() {
+        guard let tab = current, let pane = focusedPane, let window, detach(pane) else { return }
+        let fresh = TermTab()
+        fresh.container.root = pane
+        fresh.focused = pane
+        let c = TerminalWindowController(cwd: nil, tab: fresh)
+        TerminalWindowController.all.append(c)
+        c.present(cascadeFrom: window)
+    }
+
+    /// Grows the focused pane toward a direction by moving the divider on that side.
+    func resizePane(dx: CGFloat, dy: CGFloat) {
+        guard let pane = focusedPane, let split = pane.superview as? PaneSplitView else { return }
+        let along = split.isVertical ? dx : dy
+        guard along != 0 else { return }
+        let views = split.arrangedSubviews
+        let i = views.firstIndex(of: pane) ?? 0
+        let forward = along > 0
+        // The divider in the direction of growth, or the opposite one when the pane is at the end.
+        let divider = forward ? (i + 1 < views.count ? i : i - 1) : (i > 0 ? i - 1 : i)
+        guard views.indices.contains(divider), divider >= 0 else { return }
+        let length = (split.isVertical ? split.bounds.width : split.bounds.height) / 20
+        let current = split.isVertical ? views[divider].frame.maxX : views[divider].frame.minY
+        // A divider after the pane moves forward to grow it; one before it moves back. Neither
+        // neighbour may be squeezed below a few columns.
+        let target = current + (divider == i ? length : -length)
+        let lower = split.isVertical ? views[divider + 1].frame.minX + 60 : views[divider + 1].frame.minY + 60
+        let upper = split.isVertical ? views[divider + 1].frame.maxX - 60 : views[divider].frame.maxY - 60
+        split.setPosition(min(max(target, lower), upper), ofDividerAt: divider)
     }
 
     func movePaneFocus(_ step: Int) {
@@ -790,6 +869,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             Command(title: "Split Right", group: "Pane", symbol: "rectangle.split.2x1", shortcut: Shortcut.splitRight.label) { [weak self] in self?.split(vertical: true) },
             Command(title: "Split Down", group: "Pane", symbol: "rectangle.split.1x2", shortcut: Shortcut.splitDown.label) { [weak self] in self?.split(vertical: false) },
             Command(title: "Close Pane", group: "Pane", symbol: "xmark.square", shortcut: Shortcut.closePane.label) { [weak self] in self?.closePane(nil) },
+            Command(title: "Zoom Pane", group: "Pane", symbol: "arrow.up.left.and.arrow.down.right", shortcut: Shortcut.zoomPane.label) { [weak self] in self?.toggleZoom() },
+            Command(title: "Move Pane to New Tab", group: "Pane", symbol: "square.on.square", shortcut: Shortcut.movePaneToNewTab.label) { [weak self] in self?.movePaneToNewTab() },
+            Command(title: "Move Pane to New Window", group: "Pane", symbol: "macwindow", shortcut: Shortcut.movePaneToNewWindow.label) { [weak self] in self?.movePaneToNewWindow() },
             Command(title: "Next Tab", group: "Navigate", symbol: "arrow.right.square", shortcut: Shortcut.nextTab.label) { [weak self] in self?.selectTab(offset: 1) },
             Command(title: "Previous Tab", group: "Navigate", symbol: "arrow.left.square", shortcut: Shortcut.previousTab.label) { [weak self] in self?.selectTab(offset: -1) },
             Command(title: "Next Pane", group: "Navigate", symbol: "square.on.square", shortcut: Shortcut.nextPane.label) { [weak self] in self?.movePaneFocus(1) },
@@ -859,6 +941,13 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     @objc func paneRight(_ sender: Any?) { movePaneFocus(dx: 1, dy: 0) }
     @objc func paneUp(_ sender: Any?) { movePaneFocus(dx: 0, dy: -1) }
     @objc func paneDown(_ sender: Any?) { movePaneFocus(dx: 0, dy: 1) }
+    @objc func toggleZoom(_ sender: Any?) { toggleZoom() }
+    @objc func movePaneToNewTab(_ sender: Any?) { movePaneToNewTab() }
+    @objc func movePaneToNewWindow(_ sender: Any?) { movePaneToNewWindow() }
+    @objc func resizePaneLeft(_ sender: Any?) { resizePane(dx: -1, dy: 0) }
+    @objc func resizePaneRight(_ sender: Any?) { resizePane(dx: 1, dy: 0) }
+    @objc func resizePaneUp(_ sender: Any?) { resizePane(dx: 0, dy: -1) }
+    @objc func resizePaneDown(_ sender: Any?) { resizePane(dx: 0, dy: 1) }
     @objc func selectTabByTag(_ sender: NSMenuItem) { selectTab(index: sender.tag - 1) }
     @objc func clearBuffer(_ sender: Any?) { focusedPane?.term.clearBuffer() }
     @objc func renameTab(_ sender: Any?) { if let id = current?.id { beginRename(id) } }

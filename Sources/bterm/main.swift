@@ -298,6 +298,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .separator(),
             shortcutItem("Split Right", #selector(TerminalWindowController.splitRight(_:)), .splitRight),
             shortcutItem("Split Down", #selector(TerminalWindowController.splitDown(_:)), .splitDown),
+            shortcutItem("Zoom Pane", #selector(TerminalWindowController.toggleZoom(_:)), .zoomPane),
+            shortcutItem("Move Pane to New Tab", #selector(TerminalWindowController.movePaneToNewTab(_:)), .movePaneToNewTab),
+            shortcutItem("Move Pane to New Window", #selector(TerminalWindowController.movePaneToNewWindow(_:)), .movePaneToNewWindow),
             .separator(),
             shortcutItem("Close Pane", #selector(TerminalWindowController.closePane(_:)), .closePane),
             shortcutItem("Close Window", #selector(NSWindow.performClose(_:)), .closeWindow),
@@ -346,6 +349,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Pane Right", #selector(TerminalWindowController.paneRight(_:)), String(UnicodeScalar(NSRightArrowFunctionKey)!), CO),
             item("Pane Up", #selector(TerminalWindowController.paneUp(_:)), String(UnicodeScalar(NSUpArrowFunctionKey)!), CO),
             item("Pane Down", #selector(TerminalWindowController.paneDown(_:)), String(UnicodeScalar(NSDownArrowFunctionKey)!), CO),
+            .separator(),
+            shortcutItem("Grow Pane Left", #selector(TerminalWindowController.resizePaneLeft(_:)), .resizePaneLeft),
+            shortcutItem("Grow Pane Right", #selector(TerminalWindowController.resizePaneRight(_:)), .resizePaneRight),
+            shortcutItem("Grow Pane Up", #selector(TerminalWindowController.resizePaneUp(_:)), .resizePaneUp),
+            shortcutItem("Grow Pane Down", #selector(TerminalWindowController.resizePaneDown(_:)), .resizePaneDown),
             .separator(),
         ]
         for n in 1...9 {
