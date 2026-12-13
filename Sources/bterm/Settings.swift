@@ -32,6 +32,22 @@ enum DimLevel: String, CaseIterable {
     }
 }
 
+/// Space between a pane's edge and its text.
+enum Padding: String, CaseIterable {
+    case none, compact, normal, relaxed
+
+    var inset: NSEdgeInsets {
+        switch self {
+        case .none: return NSEdgeInsets(top: 0, left: 4, bottom: 0, right: 4)
+        case .compact: return NSEdgeInsets(top: 6, left: 10, bottom: 2, right: 4)
+        case .normal: return NSEdgeInsets(top: 10, left: 14, bottom: 4, right: 4)
+        case .relaxed: return NSEdgeInsets(top: 16, left: 22, bottom: 10, right: 8)
+        }
+    }
+
+    var title: String { rawValue.capitalized }
+}
+
 /// User preferences, persisted in UserDefaults. Every change posts `.btermSettingsChanged`.
 final class Settings {
     static let shared = Settings()
@@ -75,6 +91,21 @@ final class Settings {
 
     /// Suggest files and folders under the cursor while a path is typed at the prompt.
     var pathSuggestions: Bool { get { bool("pathSuggestions", true) } set { set("pathSuggestions", newValue) } }
+
+    /// Lines kept above the screen to scroll back through.
+    var scrollback: Int {
+        get { let v = d.integer(forKey: "scrollback"); return v > 0 ? v : 10_000 }
+        set { d.set(newValue, forKey: "scrollback"); notify() }
+    }
+    var padding: Padding {
+        get { Padding(rawValue: d.string(forKey: "padding") ?? "") ?? .normal }
+        set { d.set(newValue.rawValue, forKey: "padding"); notify() }
+    }
+    var audibleBell: Bool { get { bool("audibleBell", false) } set { set("audibleBell", newValue) } }
+    /// Copy whatever gets selected, as X11 terminals do.
+    var copyOnSelect: Bool { get { bool("copyOnSelect", false) } set { set("copyOnSelect", newValue) } }
+    var middleClickPaste: Bool { get { bool("middleClickPaste", false) } set { set("middleClickPaste", newValue) } }
+    var showStatusBar: Bool { get { bool("showStatusBar", true) } set { set("showStatusBar", newValue) } }
 
     /// Ask before pasting more than one line into a shell without bracketed paste, where every
     /// line would run.
@@ -167,7 +198,8 @@ final class Settings {
     /// Every preference `resetAll` clears.
     static let allKeys = ["theme", "fontSize", "fontName", "cursor", "glass", "dimLevel", "smoothScroll", "cursorGlide",
                           "optionAsMeta", "gpu", "restoreSession", "rerunCommands", "restoreMarker", "pathSuggestions",
-                          "notifyCommands", "notifyAfter", "notifyBell", "warnOnPaste", "shortcuts"]
+                          "notifyCommands", "notifyAfter", "notifyBell", "warnOnPaste", "scrollback", "padding", "audibleBell",
+                          "copyOnSelect", "middleClickPaste", "showStatusBar", "shortcuts"]
 
     func resetAll() {
         for k in Settings.allKeys { d.removeObject(forKey: k) }

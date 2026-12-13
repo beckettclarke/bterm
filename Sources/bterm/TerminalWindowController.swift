@@ -70,10 +70,10 @@ final class RootView: NSView {
         super.layout()
         glass.frame = bounds
         tabBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: TabBarView.height)
-        statusBar.frame = NSRect(x: 0, y: bounds.height - StatusBarView.height,
-                                 width: bounds.width, height: StatusBarView.height)
+        let statusHeight = statusBar.isHidden ? 0 : StatusBarView.height
+        statusBar.frame = NSRect(x: 0, y: bounds.height - statusHeight, width: bounds.width, height: statusHeight)
         content.frame = NSRect(x: 0, y: TabBarView.height, width: bounds.width,
-                               height: max(0, bounds.height - TabBarView.height - StatusBarView.height))
+                               height: max(0, bounds.height - TabBarView.height - statusHeight))
         for v in content.subviews { v.frame = content.bounds }
     }
 }
@@ -875,6 +875,11 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         root.content.layer?.backgroundColor = s.glass ? NSColor.clear.cgColor : t.bgColor.cgColor
         root.tabBar.applyTheme(t, glass: s.glass)
         root.statusBar.applyTheme(t, glass: s.glass)
+        let showStatus = s.showStatusBar
+        if root.statusBar.isHidden == showStatus {
+            root.statusBar.isHidden = !showStatus
+            root.needsLayout = true
+        }
         for tab in tabs {
             for p in tab.panes { p.applySettings() }
             func recolor(_ v: NSView) {

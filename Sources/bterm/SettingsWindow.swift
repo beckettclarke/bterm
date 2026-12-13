@@ -271,6 +271,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
         refreshers.append { [weak dim] in dim?.selectedSegment = levels.firstIndex(of: Settings.shared.dimLevel) ?? 0 }
         card.addRow(title: "Dim inactive panes", detail: "How much split panes fade when unfocused.", control: dim)
+        card.addRow(title: "Status bar", detail: "Process, folder, branch and size along the bottom.", control: toggle(\.showStatusBar))
         page.add(card, height: card.height)
     }
 
@@ -285,6 +286,27 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let size = SizeControl(theme: t)
         refreshers.append { [weak size] in size?.refresh() }
         card.addRow(title: "Size", detail: "Or ⌘+ / ⌘− in any window.", control: size)
+
+        let amounts = [1_000, 10_000, 50_000, 100_000]
+        let scrollback = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 150, height: 26), pullsDown: false)
+        for n in amounts { scrollback.addItem(withTitle: n == 1000 ? "1,000 lines" : "\(n / 1000),000 lines") }
+        scrollback.selectItem(at: amounts.firstIndex(of: Settings.shared.scrollback) ?? 1)
+        scrollback.onAction { c in
+            let i = (c as? NSPopUpButton)?.indexOfSelectedItem ?? 1
+            if amounts.indices.contains(i) { Settings.shared.scrollback = amounts[i] }
+        }
+        refreshers.append { [weak scrollback] in scrollback?.selectItem(at: amounts.firstIndex(of: Settings.shared.scrollback) ?? 1) }
+        card.addRow(title: "Scrollback", detail: "Lines kept above the screen to scroll back through.", control: scrollback)
+
+        let paddings = Padding.allCases
+        let pad = NSSegmentedControl(labels: paddings.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
+        pad.selectedSegment = paddings.firstIndex(of: Settings.shared.padding) ?? 2
+        pad.onAction { c in
+            let i = (c as? NSSegmentedControl)?.selectedSegment ?? 2
+            Settings.shared.padding = paddings[max(0, i)]
+        }
+        refreshers.append { [weak pad] in pad?.selectedSegment = paddings.firstIndex(of: Settings.shared.padding) ?? 2 }
+        card.addRow(title: "Padding", detail: "Space between a pane's edge and its text.", control: pad)
         page.add(card, height: card.height)
 
         page.section("Preview")
@@ -328,6 +350,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                     control: toggle(\.optionAsMeta))
         card.addRow(title: "Confirm multi-line paste", detail: "A shell that can't take a paste as one piece would run each line.",
                     control: toggle(\.warnOnPaste))
+        card.addRow(title: "Audible bell", detail: "Beep as well as flash when a program rings the bell.", control: toggle(\.audibleBell))
+        card.addRow(title: "Copy on select", detail: "Whatever you select goes straight to the clipboard, ready for a middle click.",
+                    control: toggle(\.copyOnSelect))
+        card.addRow(title: "Middle-click paste", detail: "Paste with the middle mouse button.", control: toggle(\.middleClickPaste))
         card.addRow(title: "GPU renderer", detail: "Metal rendering for heavy output. Disables cursor glide.",
                     control: toggle(\.gpu))
         page.add(card, height: card.height)

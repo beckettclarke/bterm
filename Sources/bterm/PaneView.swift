@@ -35,7 +35,8 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     private var lookup: PathCompletion.Request?
     private var refreshPending = false
 
-    static let inset = NSEdgeInsets(top: 10, left: 14, bottom: 4, right: 4)
+    private var inset: NSEdgeInsets { Settings.shared.padding.inset }
+    private var appliedScrollback = Settings.shared.scrollback
 
     /// `scrollback` is a previous session's output (see `BTermView.savedScrollback`), shown above the new prompt.
     init(cwd: String?, scrollback: String? = nil, command: String? = nil) {
@@ -183,6 +184,11 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         term.optionAsMetaKey = s.optionAsMeta
         term.smoothScroll = s.smoothScroll
         term.cursorGlide = s.cursorGlide
+        if appliedScrollback != s.scrollback {
+            appliedScrollback = s.scrollback
+            term.changeScrollback(s.scrollback)
+        }
+        needsLayout = true
         if term.window != nil { try? term.setUseMetal(s.gpu) }
         // Only push the cursor preference when it changes, so app-set shapes (vim modes) survive.
         if appliedCursor != s.cursor {
@@ -199,7 +205,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
 
     override func layout() {
         super.layout()
-        let i = PaneView.inset
+        let i = inset
         term.frame = NSRect(x: i.left, y: i.bottom,
                             width: max(0, bounds.width - i.left - i.right),
                             height: max(0, bounds.height - i.top - i.bottom))
@@ -378,6 +384,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     }
 
     func flash() {
+        if Settings.shared.audibleBell { NSSound.beep() }
         guard let l = ring.layer else { return }
         l.borderColor = theme.accentColor.cgColor
         let a = CAKeyframeAnimation(keyPath: "opacity")

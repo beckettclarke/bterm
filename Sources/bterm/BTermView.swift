@@ -32,7 +32,7 @@ final class BTermView: LocalProcessTerminalView {
 
     init(font: NSFont) {
         var options = TerminalOptions.default
-        options.scrollback = 10_000
+        options.scrollback = Settings.shared.scrollback
         options.cursorStyle = Settings.shared.cursor.style
         super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 500), font: font, options: options)
         registerForDraggedTypes([.fileURL, .string])
@@ -393,6 +393,19 @@ final class BTermView: LocalProcessTerminalView {
         if terminal.bracketedPasteMode { send(EscapeSequences.bracketedPasteStart) }
         send(txt: text)
         if terminal.bracketedPasteMode { send(EscapeSequences.bracketedPasteEnd) }
+    }
+
+    /// Copy on select, for people who paste with a middle click.
+    override func selectionChanged(source: Terminal) {
+        super.selectionChanged(source: source)
+        guard Settings.shared.copyOnSelect, let text = getSelection(), !text.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    override func otherMouseUp(with event: NSEvent) {
+        if event.buttonNumber == 2, Settings.shared.middleClickPaste { paste(event); return }
+        super.otherMouseUp(with: event)
     }
 
     // MARK: drag & drop
