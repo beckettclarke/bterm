@@ -65,11 +65,57 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         term.onScroll = { [weak self] _ in self?.updateThumb() }
         term.onDropHighlight = { [weak self] on in self?.setRing(visible: on, color: self?.theme.accentColor) }
         applySettings()
-        if let scrollback { term.feed(text: scrollback) }
-        start(cwd: cwd, command: command)
+        if let scrollback {
+            pendingScrollback = scrollback
+            pendingCwd = cwd
+            pendingCommand = command
+            launch = (cwd, command)
+            // Once the program has the screen, the live command line takes over from the saved one.
+            term.onEnterAlternateScreen = { [weak self] in self?.pendingCommand = nil }
+        } else {
+            start(cwd: cwd, command: command)
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    // MARK: restored output
+
+    /// A previous session's output and the shell that goes under it wait for the pane's real size:
+    /// a terminal never re-wraps what it has drawn, so feeding at the default width would break
+    /// long lines at the wrong column once the window takes its saved frame.
+    private var pendingScrollback: String?
+    private var pendingCwd: String?
+    /// The command a restored full-screen program should be restarted with, kept until the program
+    /// has actually come up (see `savedCommand`).
+    private var pendingCommand: String?
+    private var launch: (cwd: String?, command: String?)?
+    private var flushScheduled = false
+
+    private func scheduleFlush() {
+        guard pendingScrollback != nil, window != nil, !flushScheduled else { return }
+        flushScheduled = true
+        // One turn later: the window's frame is applied after the controller is built, and the
+        // layout pass that follows is what gives the terminal its final column count.
+        DispatchQueue.main.async { [weak self] in self?.flushPending() }
+    }
+
+    private func flushPending() {
+        guard let scrollback = pendingScrollback else { return }
+        pendingScrollback = nil
+        pendingCwd = nil
+        term.feed(text: scrollback)
+        let l = launch
+        launch = nil
+        start(cwd: l?.cwd, command: l?.command)
+    }
+
+    /// The scrollback to save: what the terminal holds, or the restored text not yet fed into it.
+    func savedScrollback() -> String? { pendingScrollback ?? term.savedScrollback() }
+
+    /// Keeps a restored command in the saved session until the program it starts has taken over
+    /// the screen, so a crash in between doesn't lose the instruction to rerun it.
+    func savedCommand() -> String? { term.savedCommand() ?? pendingCommand }
 
     /// A restored `command` is handed to the shell at launch rather than typed at its prompt,
     /// so it never lands in the shell's history (and from there in every other tab's up-arrow).
@@ -138,6 +184,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil, Settings.shared.gpu { try? term.setUseMetal(true) }
+        scheduleFlush()
     }
 
     override func layout() {
@@ -150,6 +197,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         ring.frame = bounds
         placeThumb()
         placeSuggestions()
+        scheduleFlush()
     }
 
     /// Thin overlay scroll indicator: visible while browsing history, fades out at the bottom.
@@ -354,7 +402,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
 
     // MARK: labels
 
-    var directory: String? { term.currentDirectory }
+    var directory: String? { term.currentDirectory ?? pendingCwd }
 
     private var lastBusy: (name: String, at: CFTimeInterval)?
 
@@ -390,6 +438,8 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
 
     func terminate() {
         exited = true
+        pendingScrollback = nil
+        launch = nil
         term.terminate()
     }
 

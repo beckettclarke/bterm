@@ -10,9 +10,12 @@ final class BTermView: LocalProcessTerminalView {
     var onDropHighlight: ((Bool) -> Void)?
     var onScroll: ((BTermView) -> Void)?
     var onBlur: ((BTermView) -> Void)?
+    /// A full-screen program took over the screen.
+    var onEnterAlternateScreen: (() -> Void)?
 
     /// When a key was last typed into this terminal, to tell typing from output.
     var lastTypedAt: CFTimeInterval = 0
+    private var wasAlternate = false
 
     var smoothScroll = true
     var cursorGlide = true
@@ -210,6 +213,11 @@ final class BTermView: LocalProcessTerminalView {
     override func dataReceived(slice: ArraySlice<UInt8>) {
         super.dataReceived(slice: slice)
         Session.outputArrived()
+        let alternate = terminal.isCurrentBufferAlternate
+        if alternate != wasAlternate {
+            wasAlternate = alternate
+            if alternate { onEnterAlternateScreen?() }
+        }
         onActivity?(self)
     }
 

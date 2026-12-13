@@ -907,8 +907,7 @@ extension TerminalWindowController {
                           children: split.arrangedSubviews.map(save))
         }
         let pane = view as? PaneView
-        return .pane(cwd: pane?.directory, scrollback: pane?.term.savedScrollback(),
-                     command: pane?.term.savedCommand())
+        return .pane(cwd: pane?.directory, scrollback: pane?.savedScrollback(), command: pane?.savedCommand())
     }
 
     fileprivate func restore(_ saved: SavedWindow, marker: String) {
