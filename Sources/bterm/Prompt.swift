@@ -48,19 +48,26 @@ final class ConfirmPrompt: NSView {
     private var resolved = false
 
     /// Shows the prompt over `controller`'s window and calls `completion` once with the answer.
+    /// `allowsQuit` lets ⌘Q through: only the quit prompt itself wants that (pressing ⌘Q again
+    /// confirms it); for any other prompt ⌘Q waits like every other shortcut, instead of opening
+    /// a second prompt on top of the first.
     @discardableResult
     static func present(in controller: TerminalWindowController, title: String, message: String?,
-                        confirmTitle: String, key: Key, completion: @escaping (Bool) -> Void) -> ConfirmPrompt {
+                        confirmTitle: String, key: Key, allowsQuit: Bool = false,
+                        completion: @escaping (Bool) -> Void) -> ConfirmPrompt {
         let p = ConfirmPrompt(controller: controller, title: title, message: message,
-                              confirmTitle: confirmTitle, key: key, completion: completion)
+                              confirmTitle: confirmTitle, key: key, allowsQuit: allowsQuit, completion: completion)
         p.present()
         return p
     }
 
+    private let allowsQuit: Bool
+
     private init(controller: TerminalWindowController, title: String, message: String?,
-                 confirmTitle: String, key: Key, completion: @escaping (Bool) -> Void) {
+                 confirmTitle: String, key: Key, allowsQuit: Bool, completion: @escaping (Bool) -> Void) {
         self.controller = controller
         self.key = key
+        self.allowsQuit = allowsQuit
         self.completion = completion
         let theme = Settings.shared.theme
         self.title = makeLabel(title, size: 15, weight: .semibold, color: theme.fgColor)
@@ -179,8 +186,9 @@ final class ConfirmPrompt: NSView {
             resolve(true)
             return true
         }
-        // Everything else waits until the prompt is answered (⌘W, ⌘T…), except quitting.
-        if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers != "q" { return true }
+        // Everything else waits until the prompt is answered (⌘W, ⌘T, and ⌘Q unless this is the
+        // quit prompt, which ⌘Q confirms).
+        if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "q", !allowsQuit { return true }
         return super.performKeyEquivalent(with: event)
     }
 

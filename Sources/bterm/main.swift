@@ -138,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let names = Array(Set(busy.compactMap { $0.term.foregroundName })).sorted().joined(separator: ", ")
         quitPrompt = ConfirmPrompt.present(in: host, title: "Quit bterm?",
                                            message: "Running processes will be terminated: \(names)",
-                                           confirmTitle: "Quit", key: .returnKey(also: "q")) { [weak self] ok in
+                                           confirmTitle: "Quit", key: .returnKey(also: "q"), allowsQuit: true) { [weak self] ok in
             self?.quitPrompt = nil
             NSApp.reply(toApplicationShouldTerminate: ok)
         }
