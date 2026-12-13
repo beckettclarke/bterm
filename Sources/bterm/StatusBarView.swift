@@ -74,6 +74,7 @@ final class StatusBarView: NSView {
     }
 
     private func ping() {
+        guard Motion.enabled else { return }
         let ring = CALayer()
         ring.frame = dot.frame
         ring.cornerRadius = dot.cornerRadius

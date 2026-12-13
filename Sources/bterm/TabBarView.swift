@@ -11,6 +11,8 @@ struct TabInfo: Equatable {
 let easeOutExpo = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
 
 func animate(_ duration: TimeInterval = 0.28, _ changes: () -> Void, completion: (() -> Void)? = nil) {
+    // With Reduce Motion on, everything lands where it was going without the trip.
+    guard Motion.enabled else { changes(); completion?(); return }
     NSAnimationContext.runAnimationGroup({ ctx in
         ctx.duration = duration
         ctx.timingFunction = easeOutExpo

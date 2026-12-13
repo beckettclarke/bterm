@@ -163,10 +163,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private func settingsChanged() {
         if Settings.shared.theme.id != appearanceKey {
             // Re-skin: cross-fade the whole window into the new palette.
-            let fade = CATransition()
-            fade.type = .fade
-            fade.duration = 0.3
-            root.layer?.add(fade, forKey: "theme")
+            if Motion.enabled {
+                let fade = CATransition()
+                fade.type = .fade
+                fade.duration = 0.3
+                root.layer?.add(fade, forKey: "theme")
+            }
             applyTheme()
             show(page: page, animated: false)
         } else {
@@ -200,7 +202,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         pageView = v
         content.addSubview(v)
 
-        if animated, let l = v.layer {
+        if animated, Motion.enabled, let l = v.layer {
             let slide = CABasicAnimation(keyPath: "transform.translation.y")
             slide.fromValue = 10 * direction
             slide.toValue = 0
@@ -1008,7 +1010,7 @@ final class ThemeCard: FlippedView {
     }
 
     private func lift(_ dy: CGFloat) {
-        guard let l = layer else { return }
+        guard Motion.enabled, let l = layer else { return }
         let a = CABasicAnimation(keyPath: "transform.translation.y")
         a.fromValue = l.presentation()?.value(forKeyPath: "transform.translation.y") ?? 0
         a.toValue = dy

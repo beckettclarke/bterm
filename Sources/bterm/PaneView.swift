@@ -395,7 +395,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     }
 
     func appear() {
-        guard let l = layer else { return }
+        guard Motion.enabled, let l = layer else { return }
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
         fade.toValue = 1

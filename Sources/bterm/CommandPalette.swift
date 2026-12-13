@@ -120,6 +120,7 @@ final class CommandPalette: NSView, NSTextFieldDelegate {
             editor.selectedTextAttributes = [.backgroundColor: NSColor(hex: theme.selection)]
         }
 
+        guard Motion.enabled else { return }
         backdrop.layer?.add(fade(from: 0, to: 1, duration: 0.2), forKey: nil)
         guard let l = panel.layer else { return }
         let g = CAAnimationGroup()
@@ -133,6 +134,7 @@ final class CommandPalette: NSView, NSTextFieldDelegate {
         guard !closing else { return }
         closing = true
         onClose?(ran)
+        guard Motion.enabled else { removeFromSuperview(); return }
         let g = CAAnimationGroup()
         g.animations = [fade(from: 1, to: 0, duration: 0.14), transform(to: 0.98, dy: -4)]
         g.duration = 0.14

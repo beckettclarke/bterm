@@ -63,7 +63,7 @@ final class ToastView: NSView {
     }
 
     func show(for seconds: TimeInterval, animated: Bool = true) {
-        if animated, let l = layer {
+        if animated, Motion.enabled, let l = layer {
             let o = CABasicAnimation(keyPath: "opacity")
             o.fromValue = 0; o.toValue = 1
             let y = CABasicAnimation(keyPath: "transform.translation.y")
@@ -90,6 +90,7 @@ final class ToastView: NSView {
         guard !dismissed else { return }
         dismissed = true
         hideWork?.cancel()
+        guard Motion.enabled else { removeFromSuperview(); return }
         let o = CABasicAnimation(keyPath: "opacity")
         o.fromValue = layer?.presentation()?.opacity ?? 1
         o.toValue = 0

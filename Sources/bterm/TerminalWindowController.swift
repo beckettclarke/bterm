@@ -592,7 +592,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         tab.container.alphaValue = 1
         if tab.container.superview !== host { host.addSubview(tab.container) }
 
-        if animated, let old, old.container.superview === host {
+        if animated, Motion.enabled, let old, old.container.superview === host {
             let dir: CGFloat = newIndex >= oldIndex ? 1 : -1
             let outgoing = old.container
             if let l = tab.container.layer {
@@ -878,7 +878,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         // Only a theme change cross-fades; a font or shortcut change shouldn't flash the window.
         let retheme = t.id != appliedThemeID
         appliedThemeID = t.id
-        if animated, retheme, let l = root.layer {
+        if animated, retheme, Motion.enabled, let l = root.layer {
             let fade = CATransition()
             fade.type = .fade
             fade.duration = 0.3
