@@ -749,6 +749,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func refreshInfo(animated: Bool = true) {
+        for p in tabs.flatMap(\.panes) { p.poll() }
         let infos = tabs.map { tab -> TabInfo in
             let running = tab.panes.contains { $0.isBusy }
             let state: TabState = running ? .running : (tab.hasActivity && tab !== current ? .activity : .idle)
@@ -771,7 +772,8 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         root.statusBar.update(process: pane.processLabel,
                               running: pane.isBusy,
                               directory: dir.map(ProcInfo.abbreviate),
-                              branch: branch, cols: t.cols, rows: t.rows)
+                              branch: branch, cols: t.cols, rows: t.rows,
+                              exitCode: pane.term.lastExitCode)
         let title = pane.oscTitle.isEmpty ? (dir.map(ProcInfo.abbreviate) ?? "bterm") : pane.oscTitle
         if window?.title != title { window?.title = title }
     }
@@ -877,6 +879,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             Command(title: "Next Pane", group: "Navigate", symbol: "square.on.square", shortcut: Shortcut.nextPane.label) { [weak self] in self?.movePaneFocus(1) },
             Command(title: "Clear Buffer", group: "Terminal", symbol: "eraser", shortcut: Shortcut.clearBuffer.label) { [weak self] in self?.focusedPane?.term.clearBuffer() },
             Command(title: "Find", group: "Terminal", symbol: "text.magnifyingglass", shortcut: Shortcut.find.label) { [weak self] in self?.find() },
+            Command(title: "Previous Prompt", group: "Terminal", symbol: "arrow.up", shortcut: Shortcut.previousPrompt.label) { [weak self] in self?.jumpToPrompt(forward: false) },
+            Command(title: "Next Prompt", group: "Terminal", symbol: "arrow.down", shortcut: Shortcut.nextPrompt.label) { [weak self] in self?.jumpToPrompt(forward: true) },
+            Command(title: "Select Command Output", group: "Terminal", symbol: "text.cursor", shortcut: Shortcut.selectCommandOutput.label) { [weak self] in self?.selectCommandOutput(nil) },
             Command(title: "Increase Font Size", group: "View", symbol: "textformat.size.larger", shortcut: Shortcut.biggerFont.label) { [weak self] in self?.biggerFont(nil) },
             Command(title: "Decrease Font Size", group: "View", symbol: "textformat.size.smaller", shortcut: Shortcut.smallerFont.label) { [weak self] in self?.smallerFont(nil) },
             Command(title: "Reset Font Size", group: "View", symbol: "textformat.size", shortcut: Shortcut.resetFont.label) { [weak self] in self?.resetFont(nil) },
@@ -950,6 +955,21 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     @objc func resizePaneDown(_ sender: Any?) { resizePane(dx: 0, dy: 1) }
     @objc func selectTabByTag(_ sender: NSMenuItem) { selectTab(index: sender.tag - 1) }
     @objc func clearBuffer(_ sender: Any?) { focusedPane?.term.clearBuffer() }
+    @objc func previousPrompt(_ sender: Any?) { jumpToPrompt(forward: false) }
+    @objc func nextPrompt(_ sender: Any?) { jumpToPrompt(forward: true) }
+    @objc func selectCommandOutput(_ sender: Any?) {
+        guard let term = focusedPane?.term, term.selectLastCommandOutput() else {
+            return showToast("No command output to select", symbol: "text.cursor")
+        }
+    }
+
+    private func jumpToPrompt(forward: Bool) {
+        guard let term = focusedPane?.term else { return }
+        if term.jumpToPrompt(forward: forward) { return }
+        let marks = (0..<term.bufferRowCount).contains { term.terminal.semanticRowKind(at: $0) == .initial }
+        showToast(marks ? "No prompt further \(forward ? "down" : "up")" : "No prompt marks · add the shell integration snippet",
+                  symbol: marks ? "arrow.up.and.down" : "terminal")
+    }
     @objc func renameTab(_ sender: Any?) { if let id = current?.id { beginRename(id) } }
 
     @objc func closePane(_ sender: Any?) {

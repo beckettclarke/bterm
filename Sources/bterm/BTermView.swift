@@ -204,6 +204,107 @@ final class BTermView: LocalProcessTerminalView {
         layer.add(glide, forKey: nil)
     }
 
+    // MARK: shell integration (OSC 133)
+
+    /// Prompt marks a shell sends when it runs bterm's integration snippet: `C` when a command
+    /// starts and `D;code` when it ends. SwiftTerm files the marks on the buffer for navigation
+    /// but never reports the exit code, so the stream is scanned for it here.
+    var onCommandStarted: (() -> Void)?
+    var onCommandFinished: ((Int32?) -> Void)?
+    /// The last command's exit code when the shell reported it; nil until then.
+    private(set) var lastExitCode: Int32?
+    private var oscTail: [UInt8] = []
+    private static let mark: [UInt8] = [0x1b, 0x5d, 0x31, 0x33, 0x33, 0x3b]   // ESC ] 1 3 3 ;
+
+    private func scanMarks(_ slice: ArraySlice<UInt8>) {
+        var data = oscTail + Array(slice)
+        var i = 0
+        while let found = BTermView.find(BTermView.mark, in: data, from: i) {
+            let body = found + BTermView.mark.count
+            guard let end = data[body...].firstIndex(where: { $0 == 0x07 || $0 == 0x1b }) else {
+                // Cut off by the chunk boundary; pick it up with the next one.
+                oscTail = Array(data[found...].suffix(64))
+                return
+            }
+            let parts = String(decoding: data[body..<end], as: UTF8.self)
+                .split(separator: ";", omittingEmptySubsequences: false)
+            switch parts.first {
+            case "C":
+                lastExitCode = nil
+                onCommandStarted?()
+            case "D":
+                lastExitCode = parts.count > 1 ? Int32(parts[1]) : nil
+                onCommandFinished?(lastExitCode)
+            default:
+                break
+            }
+            i = data[end] == 0x1b ? min(end + 2, data.endIndex) : end + 1
+        }
+        oscTail = Array(data.suffix(BTermView.mark.count - 1))
+    }
+
+    private static func find(_ needle: [UInt8], in data: [UInt8], from: Int) -> Int? {
+        let last = data.count - needle.count
+        guard max(0, from) <= last else { return nil }
+        for i in max(0, from)...last where data[i] == needle[0] {
+            if Array(data[i..<(i + needle.count)]) == needle { return i }
+        }
+        return nil
+    }
+
+    /// Lines in the buffer, scrollback included.
+    var bufferRowCount: Int {
+        let t = terminal!
+        var lo = t.rows, hi = t.rows * 2
+        while t.bufferLine(atRow: hi - 1) != nil { lo = hi; hi *= 2 }
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2
+            if t.bufferLine(atRow: mid - 1) != nil { lo = mid } else { hi = mid - 1 }
+        }
+        return lo
+    }
+
+    /// Scrolls to the next prompt mark above (or below) the top visible line. Returns false
+    /// when the shell sends no marks, or there is none in that direction.
+    @discardableResult
+    func jumpToPrompt(forward: Bool) -> Bool {
+        let t = terminal!
+        guard !t.isCurrentBufferAlternate else { return false }
+        let top = t.buffer.yDisp
+        let bottom = max(0, bufferRowCount - t.rows)
+        if forward {
+            for row in (top + 1)...bottom where t.semanticRowKind(at: row) == .initial {
+                scrollTo(row: row)
+                return true
+            }
+            scrollTo(row: bottom)
+            return false
+        }
+        for row in (0..<top).reversed() where t.semanticRowKind(at: row) == .initial {
+            scrollTo(row: row)
+            return true
+        }
+        return false
+    }
+
+    /// Selects the output of the last command: from the line after its prompt to the next prompt
+    /// (or the cursor while it still runs). False when there is nothing to select.
+    @discardableResult
+    func selectLastCommandOutput() -> Bool {
+        let t = terminal!
+        guard !t.isCurrentBufferAlternate else { return false }
+        let cursor = max(0, bufferRowCount - t.rows) + t.getCursorLocation().y
+        guard cursor > 0, let prompt = (0..<cursor).reversed().first(where: { t.semanticRowKind(at: $0) == .initial }) else {
+            return false
+        }
+        var first = prompt + 1
+        while first < cursor, t.semanticRowKind(at: first) == .continuation { first += 1 }
+        guard first < cursor else { return false }
+        let end = (first..<cursor).first { t.semanticRowKind(at: $0) == .initial } ?? cursor
+        selection.setSelection(start: Position(col: 0, row: first), end: Position(col: 0, row: end))
+        return true
+    }
+
     // MARK: command keys
 
     /// ⌘⌫ clears the line like Terminal.app and iTerm2, and ⌘↑ ⌘↓ (⌘⇧ for a page), ⌘ Home, ⌘ End,
@@ -238,6 +339,7 @@ final class BTermView: LocalProcessTerminalView {
     }
 
     override func dataReceived(slice: ArraySlice<UInt8>) {
+        scanMarks(slice)
         super.dataReceived(slice: slice)
         Session.outputArrived()
         let alternate = terminal.isCurrentBufferAlternate

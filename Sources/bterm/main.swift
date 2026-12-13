@@ -320,6 +320,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             shortcutItem("Clear Buffer", #selector(TerminalWindowController.clearBuffer(_:)), .clearBuffer),
             .separator(),
             find, findNext, findPrev,
+            .separator(),
+            shortcutItem("Select Command Output", #selector(TerminalWindowController.selectCommandOutput(_:)), .selectCommandOutput),
         ])
 
         let palette = shortcutItem("Command Palette", #selector(TerminalWindowController.showPalette(_:)), .palette)
@@ -328,6 +330,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                   palette.keyEquivalent, palette.keyEquivalentModifierMask.symmetricDifference(.shift))
         _ = menu("View", [
             palette, paletteShifted.hiddenAlternate(),
+            .separator(),
+            shortcutItem("Previous Prompt", #selector(TerminalWindowController.previousPrompt(_:)), .previousPrompt),
+            shortcutItem("Next Prompt", #selector(TerminalWindowController.nextPrompt(_:)), .nextPrompt),
             .separator(),
             shortcutItem("Bigger", #selector(TerminalWindowController.biggerFont(_:)), .biggerFont),
             item("Bigger", #selector(TerminalWindowController.biggerFont(_:)), "+").hiddenAlternate(),

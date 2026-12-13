@@ -15,6 +15,9 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     var onChange: ((PaneView) -> Void)?
     var onResize: ((PaneView, Int, Int) -> Void)?
     var onActivity: ((PaneView) -> Void)?
+    /// A command ended: its exit code when the shell reported it, and how long it ran.
+    var onCommandFinished: ((PaneView, Int32?, TimeInterval) -> Void)?
+    var onBell: ((PaneView) -> Void)?
 
     private(set) var oscTitle = ""
     private(set) var exited = false
@@ -63,7 +66,12 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
             self.outputArrived()
         }
         term.onBlur = { [weak self] _ in self?.hideSuggestions() }
-        term.onBell = { [weak self] _ in self?.flash() }
+        term.onBell = { [weak self] _ in
+            self?.flash()
+            self.map { $0.onBell?($0) }
+        }
+        term.onCommandStarted = { [weak self] in self?.commandStartedAt = Date() }
+        term.onCommandFinished = { [weak self] code in self?.commandFinished(code) }
         term.onScroll = { [weak self] _ in self?.updateThumb() }
         term.onDropHighlight = { [weak self] on in self?.setRing(visible: on, color: self?.theme.accentColor) }
         applySettings()
@@ -404,6 +412,31 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         a.timingFunction = CAMediaTimingFunction(name: .easeOut)
         l.opacity = value
         if duration > 0 { l.add(a, forKey: "fade") }
+    }
+
+    // MARK: command timing
+
+    /// When the running command began: the moment the shell's mark arrived, or else the first
+    /// poll that saw a foreground process.
+    private var commandStartedAt: Date?
+    private var idleTicks = 0
+
+    /// Once a second from the window: catches a command that ended without the shell saying so.
+    func poll() {
+        if term.isRunningCommand {
+            idleTicks = 0
+            if commandStartedAt == nil { commandStartedAt = Date() }
+        } else if commandStartedAt != nil {
+            // Pipelines and `&&` chains show no foreground process between their steps.
+            idleTicks += 1
+            if idleTicks >= 2 { commandFinished(nil) }
+        }
+    }
+
+    private func commandFinished(_ code: Int32?) {
+        guard let since = commandStartedAt else { return }
+        commandStartedAt = nil
+        onCommandFinished?(self, code, Date().timeIntervalSince(since))
     }
 
     // MARK: labels

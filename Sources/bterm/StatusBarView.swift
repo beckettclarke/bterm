@@ -6,6 +6,8 @@ final class StatusBarView: NSView {
         var symbol: String?
         var text: String
         var mono = false
+        /// Drawn in the theme's red, for a failed command's exit code.
+        var isError = false
     }
 
     private let dot = CALayer()
@@ -23,7 +25,7 @@ final class StatusBarView: NSView {
         layer?.addSublayer(topLine)
         layer?.addSublayer(dot)
         dot.cornerRadius = 3.5
-        left = (0..<3).map { _ in SegmentView() }
+        left = (0..<4).map { _ in SegmentView() }
         right = (0..<2).map { _ in SegmentView() }
         (left + right).forEach { addSubview($0) }
     }
@@ -41,11 +43,14 @@ final class StatusBarView: NSView {
         setRunning(running)
     }
 
-    func update(process: String, running: Bool, directory: String?, branch: String?, cols: Int, rows: Int) {
+    func update(process: String, running: Bool, directory: String?, branch: String?, cols: Int, rows: Int,
+                exitCode: Int32? = nil) {
         setRunning(running)
         left[0].set(Segment(symbol: nil, text: process, mono: true))
         left[1].set(directory.map { Segment(symbol: "folder", text: $0) })
         left[2].set(branch.map { Segment(symbol: "arrow.triangle.branch", text: $0) })
+        // Shown by a shell with bterm's integration, until the next command starts.
+        left[3].set(exitCode.flatMap { $0 == 0 ? nil : Segment(symbol: "xmark.circle", text: "exit \($0)", mono: true, isError: true) })
         right[0].set(Segment(symbol: nil, text: "\(cols) × \(rows)", mono: true))
         right[1].set(Segment(symbol: nil, text: "UTF-8"))
         needsLayout = true
@@ -147,16 +152,17 @@ final class SegmentView: NSView {
 
     private func render() {
         guard let s = segment else { return }
+        let tint = s.isError ? NSColor(hex: theme.ansi[9]) : nil
         label.font = s.mono ? NSFont.monospacedSystemFont(ofSize: 11, weight: .medium)
                             : NSFont.systemFont(ofSize: 11.5, weight: .regular)
-        label.textColor = s.mono ? theme.fgColor.withAlphaComponent(0.85) : theme.mutedColor
+        label.textColor = tint ?? (s.mono ? theme.fgColor.withAlphaComponent(0.85) : theme.mutedColor)
         label.stringValue = s.text
         label.wantsLayer = true
         if let sym = s.symbol {
             icon.isHidden = false
             icon.image = NSImage(systemSymbolName: sym, accessibilityDescription: nil)?
                 .withSymbolConfiguration(.init(pointSize: 10, weight: .medium))
-            icon.contentTintColor = theme.mutedColor
+            icon.contentTintColor = tint ?? theme.mutedColor
         } else {
             icon.isHidden = true
         }
