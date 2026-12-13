@@ -330,6 +330,31 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                     control: toggle(\.gpu))
         page.add(card, height: card.height)
 
+        page.section("Notifications")
+        let notes = SettingsCard(theme: t)
+        notes.addRow(title: "Command finished", detail: "A notification when a command ends in a pane you're not watching.",
+                     control: toggle(\.notifyCommands))
+        let waits: [(Int, String)] = [(2, "2 seconds"), (5, "5 seconds"), (15, "15 seconds"), (30, "30 seconds"), (60, "1 minute")]
+        let after = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 150, height: 26), pullsDown: false)
+        for (_, title) in waits { after.addItem(withTitle: title) }
+        after.selectItem(at: waits.firstIndex { $0.0 == Settings.shared.notifyAfter } ?? 1)
+        after.onAction { c in
+            let i = (c as? NSPopUpButton)?.indexOfSelectedItem ?? 1
+            if waits.indices.contains(i) { Settings.shared.notifyAfter = waits[i].0 }
+        }
+        refreshers.append { [weak after] in after?.selectItem(at: waits.firstIndex { $0.0 == Settings.shared.notifyAfter } ?? 1) }
+        notes.addRow(title: "Only after it ran for", detail: "Quick commands never interrupt you.", control: after)
+        notes.addRow(title: "Bell", detail: "A notification and a Dock bounce when a pane you're not watching beeps.",
+                     control: toggle(\.notifyBell))
+        page.add(notes, height: notes.height)
+
+        page.section("Shell integration")
+        let shell = SettingsCard(theme: t)
+        shell.addRow(title: "Copy a snippet for your shell",
+                     detail: "Marks prompts so \(Shortcut.previousPrompt.label) and \(Shortcut.nextPrompt.label) jump between commands, shows exit codes and times commands exactly.",
+                     control: snippetButtons())
+        page.add(shell, height: shell.height)
+
         page.section("Reset")
         let reset = SettingsCard(theme: t)
         let button = NSButton(title: "Reset…", target: nil, action: nil)
@@ -358,6 +383,24 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let channels = Updater.app.channels
         guard channels.indices.contains(sender.indexOfSelectedItem) else { return }
         Updater.app.channel = channels[sender.indexOfSelectedItem]
+    }
+
+    /// "zsh" and "bash" buttons that copy the matching snippet; the one pressed says so for a moment.
+    private func snippetButtons() -> NSView {
+        let stack = NSStackView()
+        stack.spacing = 8
+        for (shell, snippet) in [("zsh", ShellIntegration.zsh), ("bash", ShellIntegration.bash)] {
+            let b = NSButton(title: "Copy \(shell)", target: nil, action: nil)
+            b.bezelStyle = .rounded
+            b.controlSize = .small
+            b.onAction { [weak b] _ in
+                ShellIntegration.copy(snippet, shell: shell, in: nil)
+                b?.title = "Copied ✓"
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak b] in b?.title = "Copy \(shell)" }
+            }
+            stack.addArrangedSubview(b)
+        }
+        return stack
     }
 
     private func toggle(_ kp: ReferenceWritableKeyPath<Settings, Bool>) -> NSView {

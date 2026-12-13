@@ -15,8 +15,8 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     var onChange: ((PaneView) -> Void)?
     var onResize: ((PaneView, Int, Int) -> Void)?
     var onActivity: ((PaneView) -> Void)?
-    /// A command ended: its exit code when the shell reported it, and how long it ran.
-    var onCommandFinished: ((PaneView, Int32?, TimeInterval) -> Void)?
+    /// A command ended: its exit code when the shell reported it, how long it ran, and its name.
+    var onCommandFinished: ((PaneView, Int32?, TimeInterval, String?) -> Void)?
     var onBell: ((PaneView) -> Void)?
 
     private(set) var oscTitle = ""
@@ -420,12 +420,15 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     /// poll that saw a foreground process.
     private var commandStartedAt: Date?
     private var idleTicks = 0
+    private var commandName: String?
 
-    /// Once a second from the window: catches a command that ended without the shell saying so.
+    /// Once a second from the window: catches a command that ended without the shell saying so,
+    /// and learns the name of the program that is running.
     func poll() {
         if term.isRunningCommand {
             idleTicks = 0
             if commandStartedAt == nil { commandStartedAt = Date() }
+            if commandName == nil { commandName = term.foregroundName }
         } else if commandStartedAt != nil {
             // Pipelines and `&&` chains show no foreground process between their steps.
             idleTicks += 1
@@ -436,7 +439,9 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     private func commandFinished(_ code: Int32?) {
         guard let since = commandStartedAt else { return }
         commandStartedAt = nil
-        onCommandFinished?(self, code, Date().timeIntervalSince(since))
+        let name = commandName
+        commandName = nil
+        onCommandFinished?(self, code, Date().timeIntervalSince(since), name)
     }
 
     // MARK: labels

@@ -76,6 +76,18 @@ final class Settings {
     /// Suggest files and folders under the cursor while a path is typed at the prompt.
     var pathSuggestions: Bool { get { bool("pathSuggestions", true) } set { set("pathSuggestions", newValue) } }
 
+    // MARK: notifications
+
+    /// A system notification when a command ends, if it ran at least `notifyAfter` seconds and
+    /// the user isn't looking at that pane.
+    var notifyCommands: Bool { get { bool("notifyCommands", true) } set { set("notifyCommands", newValue) } }
+    var notifyAfter: Int {
+        get { let v = d.integer(forKey: "notifyAfter"); return v > 0 ? v : 5 }
+        set { d.set(newValue, forKey: "notifyAfter"); notify() }
+    }
+    /// A notification and a Dock bounce when a hidden pane rings the bell.
+    var notifyBell: Bool { get { bool("notifyBell", true) } set { set("notifyBell", newValue) } }
+
     // MARK: shortcuts
 
     /// Reassigned menu keys by `Shortcut` id; actions missing from here use their default key.
@@ -151,7 +163,7 @@ final class Settings {
     /// Every preference `resetAll` clears.
     static let allKeys = ["theme", "fontSize", "fontName", "cursor", "glass", "dimLevel", "smoothScroll", "cursorGlide",
                           "optionAsMeta", "gpu", "restoreSession", "rerunCommands", "restoreMarker", "pathSuggestions",
-                          "shortcuts"]
+                          "notifyCommands", "notifyAfter", "notifyBell", "shortcuts"]
 
     func resetAll() {
         for k in Settings.allKeys { d.removeObject(forKey: k) }

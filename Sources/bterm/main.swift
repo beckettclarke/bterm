@@ -38,6 +38,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Session.save()
         Session.startAutosave()
         Settings.scanFonts()
+        // Ask about notifications once the first window is up, so the system's dialog doesn't
+        // land on top of the onboarding card.
+        if Settings.shared.notifyCommands || Settings.shared.notifyBell {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Notifier.requestPermission() }
+        }
         NSApp.activate(ignoringOtherApps: true)
         if firstLaunch { Onboarding.present(in: first) }
 

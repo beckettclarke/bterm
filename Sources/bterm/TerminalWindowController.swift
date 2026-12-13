@@ -280,6 +280,38 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         pane.onChange = { [weak self] _ in self?.refreshSoon() }
         pane.onResize = { [weak self] p, c, r in self?.paneResized(p, cols: c, rows: r) }
         pane.onActivity = { [weak self] p in self?.paneActivity(p) }
+        pane.onCommandFinished = { [weak self] p, code, duration, name in self?.commandFinished(p, code: code, duration: duration, name: name) }
+        pane.onBell = { [weak self] p in self?.bellRang(p) }
+    }
+
+    /// Whether the user can see `pane` right now: bterm is frontmost, its window is key and its
+    /// tab is showing.
+    private func isVisible(_ pane: PaneView) -> Bool {
+        guard NSApp.isActive, window?.isKeyWindow == true, let tab = current else { return false }
+        return tab.panes.contains(pane) && (tab.zoomed == nil || tab.zoomed === pane)
+    }
+
+    private func commandFinished(_ pane: PaneView, code: Int32?, duration: TimeInterval, name: String?) {
+        guard Settings.shared.notifyCommands, duration >= Double(Settings.shared.notifyAfter),
+              !isVisible(pane), let tab = tab(of: pane) else { return }
+        NSApp.requestUserAttention(.informationalRequest)
+        var body = "\(name ?? "Command") finished · \(Self.duration(duration))"
+        if let code, code != 0 { body += " · exit \(code)" }
+        Notifier.post(title: tab.title, body: body)
+    }
+
+    private func bellRang(_ pane: PaneView) {
+        guard Settings.shared.notifyBell, !isVisible(pane), let tab = tab(of: pane) else { return }
+        NSApp.requestUserAttention(.informationalRequest)
+        Notifier.post(title: tab.title, body: "Rang the bell")
+    }
+
+    /// "42s", "2m 13s", "1h 3m".
+    static func duration(_ seconds: TimeInterval) -> String {
+        let s = Int(seconds.rounded())
+        if s < 60 { return "\(s)s" }
+        if s < 3600 { return "\(s / 60)m \(s % 60)s" }
+        return "\(s / 3600)h \((s % 3600) / 60)m"
     }
 
     private func tab(of pane: PaneView) -> TermTab? {
@@ -866,6 +898,12 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         var list: [Command] = [
             Command(title: "New Tab", group: "Shell", symbol: "plus.square.on.square", shortcut: Shortcut.newTab.label) { [weak self] in self?.newTab(nil) },
             Command(title: "Open Settings…", group: "Settings", symbol: "gearshape", shortcut: "⌘,") { SettingsWindowController.shared.show() },
+            Command(title: "Copy Shell Integration for zsh", group: "Settings", symbol: "doc.on.doc") { [weak self] in
+                ShellIntegration.copy(ShellIntegration.zsh, shell: "zsh", in: self)
+            },
+            Command(title: "Copy Shell Integration for bash", group: "Settings", symbol: "doc.on.doc") { [weak self] in
+                ShellIntegration.copy(ShellIntegration.bash, shell: "bash", in: self)
+            },
             Command(title: "Rename Tab…", group: "Shell", symbol: "pencil") { [weak self] in self?.renameTab(nil) },
             Command(title: "New Window", group: "Shell", symbol: "macwindow.badge.plus", shortcut: Shortcut.newWindow.label) { (NSApp.delegate as? AppDelegate)?.newWindow(nil) },
             Command(title: "Split Right", group: "Pane", symbol: "rectangle.split.2x1", shortcut: Shortcut.splitRight.label) { [weak self] in self?.split(vertical: true) },
