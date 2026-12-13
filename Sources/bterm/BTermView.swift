@@ -204,6 +204,33 @@ final class BTermView: LocalProcessTerminalView {
         layer.add(glide, forKey: nil)
     }
 
+    // MARK: command keys
+
+    /// ⌘⌫ clears the line like Terminal.app and iTerm2, and ⌘↑ ⌘↓ (⌘⇧ for a page), ⌘ Home, ⌘ End,
+    /// ⌘ PgUp and ⌘ PgDn scroll the buffer instead of reaching the shell. AppKit turns those into
+    /// `moveToBeginningOfDocument:` and friends, which SwiftTerm answers with Home/End keys, and
+    /// its key handling isn't open to overrides, so the pane's key monitor asks here first.
+    func handlesCommandKey(_ event: NSEvent) -> Bool {
+        guard terminal.keyboardEnhancementFlags.isEmpty else { return false }
+        let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            .subtracting([.capsLock, .numericPad, .function, .shift])
+        return mods == .command && [51, 126, 125, 115, 119, 116, 121].contains(event.keyCode)
+    }
+
+    func handleCommandKey(_ event: NSEvent) {
+        let page = event.modifierFlags.contains(.shift)
+        switch event.keyCode {
+        case 51: send([0x15])                               // ⌘⌫ → ^U
+        case 126: page ? pageUp() : scrollUp(lines: 3)     // ↑
+        case 125: page ? pageDown() : scrollDown(lines: 3) // ↓
+        case 115: scroll(toPosition: 0)                    // Home
+        case 119: scroll(toPosition: 1)                    // End
+        case 116: pageUp()
+        case 121: pageDown()
+        default: break
+        }
+    }
+
     // MARK: hooks
 
     override var hasFocus: Bool {

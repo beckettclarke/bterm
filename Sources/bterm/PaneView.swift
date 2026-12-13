@@ -234,6 +234,10 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard let term = event.window?.firstResponder as? BTermView,
                   let pane = term.superview as? PaneView else { return event }
+            if term.handlesCommandKey(event) {
+                term.handleCommandKey(event)
+                return nil
+            }
             let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
                 .subtracting([.capsLock, .numericPad, .function])
             if pane.suggesting != nil, mods.isEmpty {
