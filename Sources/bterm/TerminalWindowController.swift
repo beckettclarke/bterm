@@ -169,6 +169,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     /// Shows the window cascaded from `other`, at a restored `frame`, or where the main window was last.
     func present(cascadeFrom other: NSWindow?, frame: NSRect? = nil) {
         guard let window else { return }
+        // Naming the frame first: AppKit restores the autosaved frame under that name, which
+        // would otherwise undo the session's frame (or the cascade) set just before.
+        window.setFrameAutosaveName(other == nil ? "bterm.main" : "")
         if let frame {
             window.setFrame(frame, display: false)
         } else if let other {
@@ -177,7 +180,6 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         } else if !window.setFrameUsingName("bterm.main") {
             window.center()
         }
-        window.setFrameAutosaveName(other == nil ? "bterm.main" : "")
         layoutTrafficLights()
         window.alphaValue = 0
         window.makeKeyAndOrderFront(nil)
