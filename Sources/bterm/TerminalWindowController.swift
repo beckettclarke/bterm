@@ -254,6 +254,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         timer?.invalidate()
         for p in tabs.flatMap(\.panes) { p.terminate() }
+        for t in tabs { Self.closedTabs.append(saved(t)) }
         tabs.removeAll()
         TerminalWindowController.all.removeAll { $0 === self }
     }
@@ -628,6 +629,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             return
         }
         for p in tab.panes where !p.exited { p.terminate() }
+        // Kept for "Reopen Closed Tab": its output comes back above a fresh shell in the same folder.
+        Self.closedTabs.append(saved(tab))
+        if Self.closedTabs.count > 10 { Self.closedTabs.removeFirst() }
         tabs.remove(at: i)
         if tabs.isEmpty {
             closingConfirmed = true
@@ -644,6 +648,19 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             tab.container.removeFromSuperview()
             refreshInfo()
         }
+    }
+
+    /// Tabs closed this launch, newest last, so one can be brought back.
+    private static var closedTabs: [SavedTab] = []
+
+    @objc func reopenClosedTab(_ sender: Any?) {
+        guard let saved = Self.closedTabs.popLast() else {
+            return showToast("No closed tab to reopen", symbol: "arrow.uturn.backward")
+        }
+        let when = DateFormatter.localizedString(from: Date(), dateStyle: .medium, timeStyle: .short)
+        let tab = tab(from: saved, marker: "\u{1b}[2mClosed tab · \(when)\u{1b}[0m\r\n\r\n")
+        tabs.insert(tab, at: (current.flatMap { c in tabs.firstIndex { $0 === c } } ?? -1) + 1)
+        show(tab, animated: true)
     }
 
     /// Closes several tabs, asking once if any are running something.
@@ -953,6 +970,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
                 ShellIntegration.copy(ShellIntegration.bash, shell: "bash", in: self)
             },
             Command(title: "Rename Tab…", group: "Shell", symbol: "pencil") { [weak self] in self?.renameTab(nil) },
+            Command(title: "Reopen Closed Tab", group: "Shell", symbol: "arrow.uturn.backward", shortcut: Shortcut.reopenTab.label) { [weak self] in self?.reopenClosedTab(nil) },
             Command(title: "New Window", group: "Shell", symbol: "macwindow.badge.plus", shortcut: Shortcut.newWindow.label) { (NSApp.delegate as? AppDelegate)?.newWindow(nil) },
             Command(title: "Split Right", group: "Pane", symbol: "rectangle.split.2x1", shortcut: Shortcut.splitRight.label) { [weak self] in self?.split(vertical: true) },
             Command(title: "Split Down", group: "Pane", symbol: "rectangle.split.1x2", shortcut: Shortcut.splitDown.label) { [weak self] in self?.split(vertical: false) },
@@ -1109,18 +1127,30 @@ extension TerminalWindowController {
         return .pane(cwd: pane?.directory, scrollback: pane?.savedScrollback(), command: pane?.savedCommand())
     }
 
+    private func saved(_ tab: TermTab) -> SavedTab {
+        SavedTab(title: tab.customTitle,
+                 focused: tab.focused.flatMap { tab.panes.firstIndex(of: $0) } ?? 0,
+                 root: Self.save(tab.container.root))
+    }
+
     fileprivate func restore(_ saved: SavedWindow, marker: String) {
         for s in saved.tabs {
-            let tab = TermTab()
-            tab.customTitle = s.title
-            tab.container.root = build(s.root, marker: marker)
-            let panes = tab.panes
-            guard !panes.isEmpty else { continue }
-            tab.focused = panes.indices.contains(s.focused) ? panes[s.focused] : panes.first
+            let tab = tab(from: s, marker: marker)
+            guard !tab.panes.isEmpty else { continue }
             tabs.append(tab)
         }
         if tabs.isEmpty { return addTab(cwd: nil, animated: false) }
         show(tabs[min(max(saved.selected, 0), tabs.count - 1)], animated: false)
+    }
+
+    /// A tab whose panes open in their old folders with their old output above the new prompts.
+    private func tab(from saved: SavedTab, marker: String) -> TermTab {
+        let tab = TermTab()
+        tab.customTitle = saved.title
+        tab.container.root = build(saved.root, marker: marker)
+        let panes = tab.panes
+        tab.focused = panes.indices.contains(saved.focused) ? panes[saved.focused] : panes.first
+        return tab
     }
 
     private func build(_ node: SavedNode, marker: String) -> NSView {

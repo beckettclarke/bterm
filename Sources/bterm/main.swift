@@ -14,7 +14,7 @@ enum AppInfo {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Set while the quit prompt is up, between `.terminateLater` and the reply.
     private var quitPrompt: ConfirmPrompt?
     /// The shortcut assignments the menu bar was built with, so it is rebuilt only when they change.
@@ -105,6 +105,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         outCtx.fill(bounds)
         if let image = layers.cgImage { outCtx.draw(image, in: bounds) }
         try? out.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+
+    /// The Window menu names the front window's tabs; AppKit lists the open windows itself.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let key = NSApp.keyWindow?.windowController as? TerminalWindowController
+        for item in menu.items where (1...9).contains(item.tag) {
+            item.title = item.tag == 9 ? "Last Tab" : "Tab \(item.tag)"
+            guard let key, !key.tabs.isEmpty else { continue }
+            let index = item.tag == 9 ? key.tabs.count - 1 : item.tag - 1
+            guard key.tabs.indices.contains(index) else { continue }
+            item.title += " · \(key.tabs[index].title)"
+        }
     }
 
     /// Reopens the windows open at last quit; returns the frontmost, or nil when there's nothing to restore.
@@ -299,6 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = menu("Shell", [
             shortcutItem("New Window", #selector(newWindow(_:)), .newWindow),
             shortcutItem("New Tab", #selector(TerminalWindowController.newTab(_:)), .newTab),
+            shortcutItem("Reopen Closed Tab", #selector(TerminalWindowController.reopenClosedTab(_:)), .reopenTab),
             item("Rename Tab…", #selector(TerminalWindowController.renameTab(_:))),
             .separator(),
             shortcutItem("Split Right", #selector(TerminalWindowController.splitRight(_:)), .splitRight),
@@ -372,6 +385,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         windowItems += [.separator(), item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))]
         NSApp.windowsMenu = menu("Window", windowItems)
+        NSApp.windowsMenu?.delegate = self
 
         NSApp.helpMenu = menu("Help", [
             item("Show Onboarding", #selector(showOnboarding(_:))),
