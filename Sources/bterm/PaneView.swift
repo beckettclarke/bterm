@@ -144,7 +144,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         env["COLORTERM"] = "truecolor"
         env["TERM_PROGRAM"] = "bterm"
         env["TERM_PROGRAM_VERSION"] = AppInfo.version
-        if env["LANG"] == nil { env["LANG"] = "en_US.UTF-8" }
+        if env["LANG"] == nil { env["LANG"] = ProcInfo.defaultLocale }
         let dir = cwd.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil } ?? NSHomeDirectory()
         term.startProcess(executable: shell, args: args,
                           environment: env.map { "\($0.key)=\($0.value)" },

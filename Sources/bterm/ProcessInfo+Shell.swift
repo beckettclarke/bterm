@@ -98,6 +98,28 @@ enum ProcInfo {
         return "/bin/zsh"
     }
 
+    /// `LANG` for a shell that would start without one: the system language and region as a UTF-8
+    /// locale (en_GB.UTF-8), so dates, sorting and messages match what the rest of macOS shows.
+    static var defaultLocale: String {
+        let locale = Locale.current.language
+        var id = locale.languageCode?.identifier ?? "en"
+        if let region = locale.region?.identifier { id += "_" + region }
+        id += ".UTF-8"
+        return availableLocales.contains(id) ? id : "en_US.UTF-8"
+    }
+
+    private static let availableLocales: Set<String> = {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/locale")
+        p.arguments = ["-a"]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        guard (try? p.run()) != nil else { return [] }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return Set(String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init))
+    }()
+
     static func shellEscape(_ path: String) -> String {
         let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "/._-+,@%:~"))
         if path.unicodeScalars.allSatisfy({ safe.contains($0) }) { return path }
