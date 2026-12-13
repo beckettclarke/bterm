@@ -103,6 +103,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     private var refreshPending = false
     private var branchCache: (dir: String, branch: String?, at: Date)?
     private var settingsObserver: NSObjectProtocol?
+    private var appliedThemeID = ""
     private var trafficSpacing: CGFloat?
     private var layingOutTraffic = false
     private var closingConfirmed = false
@@ -701,7 +702,10 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     func applySettings(animated: Bool) {
         let s = Settings.shared
         let t = s.theme
-        if animated, let l = root.layer {
+        // Only a theme change cross-fades; a font or shortcut change shouldn't flash the window.
+        let retheme = t.id != appliedThemeID
+        appliedThemeID = t.id
+        if animated, retheme, let l = root.layer {
             let fade = CATransition()
             fade.type = .fade
             fade.duration = 0.3
