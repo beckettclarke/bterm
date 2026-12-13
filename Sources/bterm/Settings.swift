@@ -51,7 +51,7 @@ enum Padding: String, CaseIterable {
 /// User preferences, persisted in UserDefaults. Every change posts `.btermSettingsChanged`.
 final class Settings {
     static let shared = Settings()
-    private let d = UserDefaults.standard
+    let d = UserDefaults.standard
 
     /// Set while the palette previews a theme so the preview is not persisted.
     var previewThemeID: String? { didSet { notify() } }
@@ -199,7 +199,7 @@ final class Settings {
     static let allKeys = ["theme", "fontSize", "fontName", "cursor", "glass", "dimLevel", "smoothScroll", "cursorGlide",
                           "optionAsMeta", "gpu", "restoreSession", "rerunCommands", "restoreMarker", "pathSuggestions",
                           "notifyCommands", "notifyAfter", "notifyBell", "warnOnPaste", "scrollback", "padding", "audibleBell",
-                          "copyOnSelect", "middleClickPaste", "showStatusBar", "shortcuts"]
+                          "copyOnSelect", "middleClickPaste", "showStatusBar", "profiles", "shortcuts"]
 
     func resetAll() {
         for k in Settings.allKeys { d.removeObject(forKey: k) }
@@ -208,5 +208,5 @@ final class Settings {
 
     private func bool(_ k: String, _ def: Bool) -> Bool { d.object(forKey: k) == nil ? def : d.bool(forKey: k) }
     private func set(_ k: String, _ v: Bool) { d.set(v, forKey: k); notify() }
-    private func notify() { NotificationCenter.default.post(name: .btermSettingsChanged, object: nil) }
+    func notify() { NotificationCenter.default.post(name: .btermSettingsChanged, object: nil) }
 }

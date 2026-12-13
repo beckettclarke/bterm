@@ -553,9 +553,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     // MARK: tabs
 
     /// Opens a shell in a new tab right after `after` (by default the current tab).
-    func addTab(cwd: String?, after: TermTab? = nil, animated: Bool) {
+    func addTab(cwd: String?, command: String? = nil, after: TermTab? = nil, animated: Bool) {
         let tab = TermTab()
-        let pane = makePane(cwd: cwd)
+        let pane = makePane(cwd: cwd, command: command)
         tab.container.root = pane
         tab.focused = pane
         let at = (after ?? current).flatMap { c in tabs.firstIndex { $0 === c } }.map { $0 + 1 } ?? tabs.count
@@ -991,6 +991,11 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             Command(title: "Reset Font Size", group: "View", symbol: "textformat.size", shortcut: Shortcut.resetFont.label) { [weak self] in self?.resetFont(nil) },
             Command(title: "Toggle Full Screen", group: "View", symbol: "arrow.up.left.and.arrow.down.right", shortcut: "⌃⌘F") { [weak self] in self?.window?.toggleFullScreen(nil) },
         ]
+        for p in s.usableProfiles {
+            list.append(Command(title: "New Tab: \(p.name)", group: "Profiles", symbol: "folder") { [weak self] in
+                self?.addTab(cwd: p.directory, command: p.command, animated: true)
+            })
+        }
         for t in Theme.all {
             list.append(Command(title: "Theme: \(t.name)", group: "Settings", symbol: t.isDark ? "moon" : "sun.max",
                                 checked: s.themeID == t.id,

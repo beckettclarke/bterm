@@ -57,21 +57,22 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     static let shared = SettingsWindowController()
 
     private enum Page: Int, CaseIterable {
-        case appearance, text, motion, shortcuts, advanced, about
+        case appearance, text, motion, shortcuts, profiles, advanced, about
 
         var title: String {
-            ["Appearance", "Text", "Cursor & Motion", "Shortcuts", "Advanced", "About"][rawValue]
+            ["Appearance", "Text", "Cursor & Motion", "Shortcuts", "Profiles", "Advanced", "About"][rawValue]
         }
         var subtitle: String {
             ["Theme and window material.",
              "Typeface and size used in every terminal.",
              "Caret shape and the animations around it.",
              "Keys for menu actions. Click one, then press the keys you want; ⌫ removes it.",
+             "Folders you open often, each a key press away in the command palette.",
              "Keyboard behaviour, notifications and rendering.",
              "Version, update channel and credits."][rawValue]
         }
         var symbol: String {
-            ["paintpalette", "textformat", "cursorarrow.motionlines", "keyboard", "slider.horizontal.3", "info.circle"][rawValue]
+            ["paintpalette", "textformat", "cursorarrow.motionlines", "keyboard", "folder.badge.gearshape", "slider.horizontal.3", "info.circle"][rawValue]
         }
     }
 
@@ -231,10 +232,25 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         case .text: buildText(page)
         case .motion: buildMotion(page)
         case .shortcuts: buildShortcuts(page)
+        case .profiles: buildProfiles(page)
         case .advanced: buildAdvanced(page)
         case .about: buildAbout(page)
         }
         return page
+    }
+
+    private func buildProfiles(_ page: SettingsPage) {
+        let list = ProfileList(theme: page.theme)
+        page.add(list, height: list.height, spacing: 0)
+        let add = NSButton(title: "Add Profile", target: nil, action: nil)
+        add.bezelStyle = .rounded
+        add.onAction { [weak self, weak add] _ in
+            list.addProfile()
+            // The list grows with each card; lay the page out again at its new height.
+            self?.show(page: .profiles, animated: false)
+            add?.window?.makeFirstResponder(nil)
+        }
+        page.add(add, height: 30, spacing: 16)
     }
 
     private func buildShortcuts(_ page: SettingsPage) {
