@@ -18,6 +18,8 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
 
     private(set) var oscTitle = ""
     private(set) var exited = false
+    /// Set when the shell ended on its own and the pane was kept (see `processTerminated`).
+    private(set) var exitStatus: Int32?
     private let dim = PassthroughView()
     private let ring = PassthroughView()
     private let thumb = PassthroughView()
@@ -427,11 +429,13 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     }
 
     var processLabel: String {
-        busyName ?? term.foregroundName ?? (ProcInfo.loginShell as NSString).lastPathComponent
+        if exited { return exitStatus.map { "exited · \($0)" } ?? "exited" }
+        return busyName ?? term.foregroundName ?? (ProcInfo.loginShell as NSString).lastPathComponent
     }
 
-    /// Short label for tabs: the running program, or the directory name at a prompt.
+    /// Short label for tabs: the running program, the exit status, or the directory name at a prompt.
     var shortTitle: String {
+        if exited { return exitStatus.map { "exit \($0)" } ?? "exited" }
         if let n = busyName { return n }
         if let d = directory {
             let a = ProcInfo.abbreviate(d)
@@ -465,6 +469,15 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     func processTerminated(source: TerminalView, exitCode: Int32?) {
         guard !exited else { return }
         exited = true
+        exitStatus = exitCode
+        // A shell that died on its own (a broken rc file calling `exit`, a crash, SIGHUP) leaves
+        // its last words on screen with a note, instead of taking the pane with them; typing
+        // `exit` (status 0) still closes it.
+        guard exitCode == 0 else {
+            term.feed(text: "\r\n\u{1b}[90m[Process completed\(exitCode.map { " · exit \($0)" } ?? "")]\u{1b}[0m\r\n")
+            onChange?(self)
+            return
+        }
         onExit?(self)
     }
 }
