@@ -972,6 +972,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             Command(title: "Rename Tab…", group: "Shell", symbol: "pencil") { [weak self] in self?.renameTab(nil) },
             Command(title: "Reopen Closed Tab", group: "Shell", symbol: "arrow.uturn.backward", shortcut: Shortcut.reopenTab.label) { [weak self] in self?.reopenClosedTab(nil) },
             Command(title: "New Window", group: "Shell", symbol: "macwindow.badge.plus", shortcut: Shortcut.newWindow.label) { (NSApp.delegate as? AppDelegate)?.newWindow(nil) },
+            Command(title: "Export Buffer…", group: "Terminal", symbol: "square.and.arrow.up") { [weak self] in self?.exportBuffer() },
             Command(title: "Split Right", group: "Pane", symbol: "rectangle.split.2x1", shortcut: Shortcut.splitRight.label) { [weak self] in self?.split(vertical: true) },
             Command(title: "Split Down", group: "Pane", symbol: "rectangle.split.1x2", shortcut: Shortcut.splitDown.label) { [weak self] in self?.split(vertical: false) },
             Command(title: "Close Pane", group: "Pane", symbol: "xmark.square", shortcut: Shortcut.closePane.label) { [weak self] in self?.closePane(nil) },
@@ -1033,6 +1034,21 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             })
         }
         return list
+    }
+
+    /// Saves everything the focused pane holds, scrollback included, to a text file.
+    func exportBuffer() {
+        guard let pane = focusedPane else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "\(pane.directory.map { ($0 as NSString).lastPathComponent } ?? "bterm") output.txt"
+        panel.beginSheetModal(for: window ?? NSApp.keyWindow ?? NSWindow()) { [weak pane] r in
+            guard r == .OK, let url = panel.url, let pane else { return }
+            do {
+                try pane.term.terminal.getBufferAsData().write(to: url)
+            } catch {
+                NSSound.beep()
+            }
+        }
     }
 
     private func find() {
