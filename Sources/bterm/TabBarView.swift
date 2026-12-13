@@ -405,6 +405,8 @@ final class TabBarView: NSControl {
     private let indicator = CALayer()
     private let bottomLine = CALayer()
     private let addButton = ChromeButton(symbol: "plus")
+    /// Lists the tabs that don't fit on the bar.
+    private let overflowButton = ChromeButton(symbol: "chevron.down")
     private let trigger = PaletteTrigger()
     private var theme = Settings.shared.theme
     private var dragOrigin: CGFloat = 0
@@ -412,22 +414,42 @@ final class TabBarView: NSControl {
     /// A tab from another window hovering over this bar, not yet part of `tabs`.
     private var preview: TabItemView?
 
+    /// Which tabs are on the bar and where, decided once per layout pass.
+    private struct Plan {
+        var visible: [TabItemView] = []
+        var frames: [NSRect] = []
+        /// Some tabs are in the overflow menu instead.
+        var overflow = false
+
+        func frame(for item: TabItemView) -> NSRect? {
+            guard let i = visible.firstIndex(where: { $0 === item }) else { return nil }
+            return frames[i]
+        }
+    }
+    private var plan = Plan()
+
     static let height: CGFloat = 40
     /// How far past the bar's top or bottom edge a tab must be dragged to tear off.
     static let tearDistance: CGFloat = 24
+    /// The narrowest a tab's title may be squeezed: a dot, a few letters and room for the close button.
+    static let minTabWidth: CGFloat = 88
+    static let overflowWidth: CGFloat = 28
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.addSublayer(bottomLine)
         addSubview(addButton)
+        addSubview(overflowButton)
         addSubview(trigger)
         layer?.addSublayer(indicator)
         indicator.cornerRadius = 1
         indicator.zPosition = 10
         addButton.onClick = { [weak self] in self?.onNew?() }
+        overflowButton.onClick = { [weak self] in self?.showOverflow() }
         trigger.onClick = { [weak self] in self?.onPalette?() }
         addButton.toolTip = "New Tab (⌘T)"
+        overflowButton.toolTip = "More tabs"
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -442,6 +464,7 @@ final class TabBarView: NSControl {
         indicator.backgroundColor = t.accentColor.cgColor
         items.forEach { $0.applyTheme(t) }
         addButton.applyTheme(t)
+        overflowButton.applyTheme(t)
         trigger.applyTheme(t)
     }
 
@@ -497,35 +520,59 @@ final class TabBarView: NSControl {
         return prev.frame.maxX
     }
 
-    private func widths() -> [CGFloat] {
-        let available = bounds.width - leadingInset - 36 - 160
-        var ws = items.map { TabItemView.idealWidth(for: $0.info.title) }
-        let total = ws.reduce(0, +)
-        if total > available, total > 0 {
-            let scale = max(available, 0) / total
-            ws = ws.map { max(64, floor($0 * scale)) }
+    /// Shrinks titles to fit; once even the minimum widths overflow, keeps a window of tabs around
+    /// the selected (or dragged) one and lists the rest in the overflow menu.
+    private func makePlan() -> Plan {
+        let available = max(0, bounds.width - leadingInset - 36 - 160)
+        let ideals = items.map { TabItemView.idealWidth(for: $0.info.title) }
+        let total = ideals.reduce(0, +)
+        var p = Plan()
+        if total <= available {
+            p.visible = items
+            p.frames = frames(widths: ideals)
+            return p
         }
-        return ws
+        let squeezed = ideals.map { max(TabBarView.minTabWidth, floor($0 * available / total)) }
+        if squeezed.reduce(0, +) <= available {
+            p.visible = items
+            p.frames = frames(widths: squeezed)
+            return p
+        }
+        p.overflow = true
+        let room = max(TabBarView.minTabWidth, available - TabBarView.overflowWidth)
+        let fit = max(1, min(items.count, Int(room / TabBarView.minTabWidth)))
+        let selected = selectedID.flatMap { id in items.firstIndex { $0.id == id } } ?? 0
+        let anchor = dragItem.flatMap { d in items.firstIndex { $0 === d } } ?? selected
+        let start = min(max(0, anchor - fit / 2), items.count - fit)
+        p.visible = Array(items[start..<(start + fit)])
+        p.frames = frames(widths: p.visible.map { _ in floor(room / CGFloat(fit)) })
+        return p
     }
 
-    private func frames() -> [NSRect] {
+    private func frames(widths: [CGFloat]) -> [NSRect] {
         var x = leadingInset
-        return widths().map { w in
+        return widths.map { w in
             defer { x += w }
             return NSRect(x: x, y: 6, width: w, height: TabBarView.height - 12)
         }
     }
 
     func relayout(animated: Bool) {
-        let fs = frames()
-        let addX = (fs.last?.maxX ?? leadingInset) + 4
+        plan = makePlan()
+        let addX = (plan.frames.last?.maxX ?? leadingInset) + 4
         let change = {
-            for (item, f) in zip(self.items, fs) where item !== self.dragItem {
+            for item in self.items {
+                let f = self.plan.frame(for: item)
+                item.isHidden = f == nil && item !== self.dragItem
+                guard let f, item !== self.dragItem else { continue }
                 (animated ? item.animator() : item).frame = f
                 if animated { item.animator().alphaValue = 1 } else { item.alphaValue = 1 }
             }
+            self.overflowButton.isHidden = !self.plan.overflow
+            self.overflowButton.frame = NSRect(x: addX, y: 8, width: 24, height: 24)
+            let buttonX = addX + (self.plan.overflow ? TabBarView.overflowWidth : 0)
             (animated ? self.addButton.animator() : self.addButton).frame =
-                NSRect(x: addX, y: 8, width: 24, height: 24)
+                NSRect(x: buttonX, y: 8, width: 24, height: 24)
         }
         if animated { animate(0.3, change) } else { change() }
         moveIndicator(animated: animated)
@@ -536,7 +583,7 @@ final class TabBarView: NSControl {
             indicator.opacity = 0
             return
         }
-        let f = dragItem?.id == selectedID ? items[sel].frame : frames()[sel]
+        let f = dragItem?.id == selectedID ? items[sel].frame : (plan.frame(for: items[sel]) ?? items[sel].frame)
         let target = NSRect(x: f.minX + 12, y: TabBarView.height - 2, width: max(0, f.width - 24), height: 2)
         CATransaction.begin()
         if animated {
@@ -561,6 +608,20 @@ final class TabBarView: NSControl {
 
     func beginRename(id: UUID) {
         items.first { $0.id == id }?.beginRename()
+    }
+
+    /// Menu of the tabs that don't fit on the bar; choosing one selects it (and brings it into view).
+    private func showOverflow() {
+        let hidden = items.filter { $0.isHidden }
+        guard !hidden.isEmpty else { return }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for item in hidden {
+            let entry = ActionMenuItem(item.info.title, symbol: nil) { [weak self] in self?.onSelect?(item.id) }
+            entry.state = item.id == selectedID ? .on : .off
+            menu.addItem(entry)
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -4), in: overflowButton)
     }
 
     // MARK: drag to reorder
@@ -594,11 +655,10 @@ final class TabBarView: NSControl {
         moveIndicator(animated: false)
         // Swap with neighbours once the dragged tab's center crosses theirs.
         guard let i = items.firstIndex(where: { $0 === item }) else { return }
-        let fs = frames()
-        if i + 1 < items.count, f.maxX > fs[i + 1].midX {
+        if i + 1 < items.count, let next = plan.frame(for: items[i + 1]), f.maxX > next.midX {
             items.swapAt(i, i + 1)
             relayout(animated: true)
-        } else if i > 0, f.minX < fs[i - 1].midX {
+        } else if i > 0, let prev = plan.frame(for: items[i - 1]), f.minX < prev.midX {
             items.swapAt(i, i - 1)
             relayout(animated: true)
         }

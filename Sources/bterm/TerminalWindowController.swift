@@ -943,11 +943,11 @@ extension TerminalWindowController {
 final class ActionMenuItem: NSMenuItem {
     private let handler: () -> Void
 
-    init(_ title: String, symbol: String, enabled: Bool = true, handler: @escaping () -> Void) {
+    init(_ title: String, symbol: String?, enabled: Bool = true, handler: @escaping () -> Void) {
         self.handler = handler
         super.init(title: title, action: #selector(run), keyEquivalent: "")
         target = self
-        image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        if let symbol { image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
         isEnabled = enabled
     }
 
