@@ -82,6 +82,44 @@ enum ProcInfo {
         return nil
     }
 
+    /// Whether a repository has uncommitted or untracked files. `git status` takes a moment, so
+    /// it runs off the main thread and the answer is cached for a while; `done` gets nil when the
+    /// folder isn't a repository or git couldn't say.
+    static func gitDirty(in dir: String, done: @escaping (Bool?) -> Void) {
+        if let hit = dirtyCache[dir] {
+            if Date().timeIntervalSince(hit.at) < 10 { DispatchQueue.main.async { done(hit.value) }; return }
+            // Still show the old answer while a fresh one is worked out.
+            DispatchQueue.main.async { done(hit.value) }
+        }
+        guard !dirtyChecks.contains(dir) else { return }
+        dirtyChecks.insert(dir)
+        DispatchQueue.global(qos: .utility).async {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+            p.arguments = ["status", "--porcelain", "--untracked-files=normal"]
+            p.currentDirectoryURL = URL(fileURLWithPath: dir)
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = Pipe()
+            let value: Bool?
+            if (try? p.run()) != nil {
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                value = p.terminationStatus == 0 ? !data.isEmpty : nil
+            } else {
+                value = nil
+            }
+            DispatchQueue.main.async {
+                dirtyCache[dir] = (Date(), value)
+                dirtyChecks.remove(dir)
+                done(value)
+            }
+        }
+    }
+
+    private static var dirtyCache: [String: (at: Date, value: Bool?)] = [:]
+    private static var dirtyChecks: Set<String> = []
+
     static func abbreviate(_ path: String) -> String {
         let home = NSHomeDirectory()
         if path == home { return "~" }

@@ -861,6 +861,16 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             }
         }
         let t = pane.term.terminal!
+        // A * marks a branch with uncommitted changes, as shell prompts do.
+        if let branch, let dir {
+            ProcInfo.gitDirty(in: dir) { [weak self] dirty in
+                guard let self, dirty == true, self.branchCache?.branch == branch else { return }
+                self.root.statusBar.update(process: pane.processLabel, running: pane.isBusy,
+                                           directory: ProcInfo.abbreviate(dir),
+                                           branch: branch + "*", cols: t.cols, rows: t.rows,
+                                           exitCode: pane.term.lastExitCode)
+            }
+        }
         root.statusBar.update(process: pane.processLabel,
                               running: pane.isBusy,
                               directory: dir.map(ProcInfo.abbreviate),
