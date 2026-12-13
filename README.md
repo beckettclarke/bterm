@@ -148,6 +148,7 @@ Environment variables read at launch, for testing and screenshots. Run the binar
 | `BTERM_SLOWMO=10` | Slows every animation down ten times. |
 | `BTERM_SETTINGS_PAGE=1` | Opens Settings on that page. |
 | `BTERM_SNAPSHOT=out.png` | Renders the key window to a PNG after `BTERM_SNAPSHOT_DELAY` seconds (default 4), then quits. |
+| `BTERM_DATA_DIR=/tmp/bterm` | Keeps that run's saved session out of `~/Library/Application Support`, so a development build never restores or overwrites the installed app's. |
 
 Settings can be overridden for one launch as arguments, without touching your saved ones: `bterm -theme github-light -fontSize 14 -glass NO`.
 
