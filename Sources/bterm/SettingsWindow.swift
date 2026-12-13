@@ -590,7 +590,7 @@ final class SettingsRow: FlippedView {
 
 /// Slider + live "13 pt" readout.
 final class SizeControl: FlippedView {
-    private let slider = NSSlider(value: 13, minValue: 9, maxValue: 24, target: nil, action: nil)
+    private let slider = NSSlider(value: 13, minValue: 8, maxValue: 36, target: nil, action: nil)
     private let value: NSTextField
 
     init(theme: Theme) {
@@ -598,8 +598,6 @@ final class SizeControl: FlippedView {
         value.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         value.alignment = .right
         super.init(frame: NSRect(x: 0, y: 0, width: 230, height: 24))
-        slider.numberOfTickMarks = 16
-        slider.allowsTickMarkValuesOnly = true
         slider.isContinuous = true
         slider.controlSize = .small
         slider.onAction { [weak self] c in
