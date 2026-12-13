@@ -40,15 +40,27 @@ enum Session {
 
     /// The windows last written, so autosaves that find nothing changed skip the disk.
     private static var lastWindows: Data?
+    /// Cheap change detection, so an idle session is never re-encoded just to be compared.
+    private static var lastShape = ""
+    private static var lastRevision = 0
+    /// Bumped on every chunk of output in any pane.
+    private static var revision = 0
+
+    static func outputArrived() { revision += 1 }
 
     static func save() {
-        guard Settings.shared.restoreSession else { lastWindows = nil; return clear() }
+        guard Settings.shared.restoreSession else { lastWindows = nil; lastShape = ""; return clear() }
+        let shape = TerminalWindowController.all.compactMap(\.autosaveShape).joined(separator: "\n")
+        guard shape != lastShape || revision != lastRevision else { return }
         let windows = TerminalWindowController.all.compactMap { $0.saved() }
         guard let key = try? JSONEncoder().encode(windows) else { return }
-        if key == lastWindows, FileManager.default.fileExists(atPath: url.path) { return }
-        guard let data = try? JSONEncoder().encode(SavedSession(windows: windows)) else { return }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if (try? data.write(to: url, options: .atomic)) != nil { lastWindows = key }
+        if key != lastWindows || !FileManager.default.fileExists(atPath: url.path) {
+            guard let data = try? JSONEncoder().encode(SavedSession(windows: windows)) else { return }
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if (try? data.write(to: url, options: .atomic)) != nil { lastWindows = key }
+        }
+        lastShape = shape
+        lastRevision = revision
     }
 
     /// Keeps the saved session current while bterm runs, so it survives being force quit or

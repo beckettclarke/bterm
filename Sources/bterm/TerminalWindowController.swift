@@ -879,6 +879,16 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
 // MARK: session save and restore
 
 extension TerminalWindowController {
+    /// Everything a save would capture besides terminal output: frames, tabs, panes and folders.
+    /// Compared between autosaves so an unchanged window is never re-encoded.
+    var autosaveShape: String {
+        let selected = current.flatMap { c in tabs.firstIndex { $0 === c } } ?? 0
+        let tabs = self.tabs.map {
+            "\($0.customTitle ?? "")·\($0.panes.count)·\($0.focused?.directory ?? $0.panes.first?.directory ?? "")"
+        }
+        return "\(window?.frame ?? .zero)|\(selected)|\(tabs.joined(separator: ","))"
+    }
+
     func saved() -> SavedWindow? {
         guard let window, !tabs.isEmpty else { return nil }
         let selected = current.flatMap { c in tabs.firstIndex { $0 === c } } ?? 0

@@ -209,6 +209,7 @@ final class BTermView: LocalProcessTerminalView {
 
     override func dataReceived(slice: ArraySlice<UInt8>) {
         super.dataReceived(slice: slice)
+        Session.outputArrived()
         onActivity?(self)
     }
 
