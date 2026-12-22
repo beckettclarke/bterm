@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.6.0
+
+- Each pane now has its own command history, so ↑ only shows what you typed in that pane, even after reopening bterm
+- Get a notification when a long command finishes or a pane you're not looking at rings the bell
+- New profiles: open a tab in a folder you choose, and run a command in it if you like
+- New Shortcuts page in Settings to change the keys for menu actions
+- Reopen the last tab you closed, with its output, using ⇧⌘T
+- Zoom a pane to fill the tab with ⇧⌘↩, move it to its own tab or window, or resize it from the keyboard
+- Import iTerm2 color schemes, and use separate light and dark themes that follow your Mac's appearance
+- Jump between prompts with ⇧⌘↑ and ⇧⌘↓, select a command's output and see its exit code. Copy the shell integration snippet from Settings to turn this on
+- Right-click a pane for a menu of common actions
+- bterm asks before pasting several lines that would run as commands
+- Save everything in a pane to a text file from the command palette
+- Open folders from bterm:// links or the command line
+- New settings for scrollback, padding, the bell sound, copy on select, middle-click paste and the status bar
+- The status bar marks a git branch that has uncommitted changes
+- Choose from every monospaced font on your Mac
+- ⌘⌫ clears the line you're typing, and ⌘↑ and ⌘↓ scroll
+- A pane now stays open with its exit status when its shell stops with an error
+- Tabs that don't fit now go into a menu instead of under the buttons
+- Better support for VoiceOver and Reduce Motion
+- Restored windows come back at the right size, with long lines wrapped correctly
+
 ## 1.5.0
 
 - Files and folders are suggested as you type a path, with icons for each file type. Press Tab to complete
