@@ -1133,10 +1133,10 @@ extension TerminalWindowController {
     /// Compared between autosaves so an unchanged window is never re-encoded.
     var autosaveShape: String {
         let selected = current.flatMap { c in tabs.firstIndex { $0 === c } } ?? 0
-        let tabs = self.tabs.map {
+        let shapes = tabs.map {
             "\($0.customTitle ?? "")·\($0.panes.count)·\($0.focused?.directory ?? $0.panes.first?.directory ?? "")"
         }
-        return "\(window?.frame ?? .zero)|\(selected)|\(tabs.joined(separator: ","))"
+        return "\(window?.frame ?? .zero)|\(selected)|\(shapes.joined(separator: ","))"
     }
 
     func saved() -> SavedWindow? {
