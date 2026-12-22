@@ -27,19 +27,21 @@ struct SavedTab: Codable {
 }
 
 indirect enum SavedNode: Codable {
-    case pane(cwd: String?, scrollback: String?, command: String?)
+    case pane(cwd: String?, scrollback: String?, command: String?, history: String?)
     case split(vertical: Bool, fractions: [Double], children: [SavedNode])
 }
 
 enum Session {
-    private static var url: URL {
+    private static var url: URL { directory.appendingPathComponent("session.json") }
+
+    /// Where bterm keeps its session and the panes' histories.
+    static var directory: URL {
         // BTERM_DATA_DIR keeps a development build's sessions away from the installed app's.
         if let dir = ProcessInfo.processInfo.environment["BTERM_DATA_DIR"], !dir.isEmpty {
-            return URL(fileURLWithPath: dir, isDirectory: true).appendingPathComponent("session.json")
+            return URL(fileURLWithPath: dir, isDirectory: true)
         }
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("bterm", isDirectory: true)
-        return dir.appendingPathComponent("session.json")
     }
 
     /// The windows last written, so autosaves that find nothing changed skip the disk.

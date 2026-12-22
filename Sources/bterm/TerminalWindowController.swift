@@ -268,8 +268,8 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: panes
 
-    private func makePane(cwd: String?, scrollback: String? = nil, command: String? = nil) -> PaneView {
-        let pane = PaneView(cwd: cwd, scrollback: scrollback, command: command)
+    private func makePane(cwd: String?, scrollback: String? = nil, command: String? = nil, history: String? = nil) -> PaneView {
+        let pane = PaneView(cwd: cwd, scrollback: scrollback, command: command, history: history)
         wire(pane)
         return pane
     }
@@ -1155,7 +1155,8 @@ extension TerminalWindowController {
                           children: split.arrangedSubviews.map(save))
         }
         let pane = view as? PaneView
-        return .pane(cwd: pane?.directory, scrollback: pane?.savedScrollback(), command: pane?.savedCommand())
+        return .pane(cwd: pane?.directory, scrollback: pane?.savedScrollback(), command: pane?.savedCommand(),
+                     history: pane?.historyID)
     }
 
     private func saved(_ tab: TermTab) -> SavedTab {
@@ -1186,9 +1187,9 @@ extension TerminalWindowController {
 
     private func build(_ node: SavedNode, marker: String) -> NSView {
         switch node {
-        case .pane(let cwd, let scrollback, let command):
+        case .pane(let cwd, let scrollback, let command, let history):
             return makePane(cwd: cwd, scrollback: scrollback.map { $0 + marker },
-                            command: Settings.shared.rerunCommands ? command : nil)
+                            command: Settings.shared.rerunCommands ? command : nil, history: history)
         case .split(let vertical, let fractions, let children):
             let split = PaneSplitView()
             split.isVertical = vertical

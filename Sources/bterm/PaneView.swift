@@ -19,6 +19,9 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     var onCommandFinished: ((PaneView, Int32?, TimeInterval, String?) -> Void)?
     var onBell: ((PaneView) -> Void)?
 
+    /// Names this pane's command history, kept when the pane is restored (see `PaneHistory`).
+    let historyID: String
+
     private(set) var oscTitle = ""
     private(set) var exited = false
     /// Set when the shell ended on its own and the pane was kept (see `processTerminated`).
@@ -39,7 +42,8 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     private var appliedScrollback = Settings.shared.scrollback
 
     /// `scrollback` is a previous session's output (see `BTermView.savedScrollback`), shown above the new prompt.
-    init(cwd: String?, scrollback: String? = nil, command: String? = nil) {
+    init(cwd: String?, scrollback: String? = nil, command: String? = nil, history: String? = nil) {
+        historyID = history ?? UUID().uuidString
         term = BTermView(font: Settings.shared.font)
         super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 500))
         wantsLayer = true
@@ -133,6 +137,9 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     private func start(cwd: String?, command: String? = nil) {
         let shell = ProcInfo.loginShell
         let name = (shell as NSString).lastPathComponent
+        var env = ProcessInfo.processInfo.environment
+        let history = PaneHistory.environment(id: historyID, shell: name, base: env)
+        env.merge(history) { $1 }
         var args: [String] = []
         var typed: String?
         if let command {
@@ -140,14 +147,15 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
             case "zsh", "bash":
                 // Interactive so rc files load and job control gives the command the terminal;
                 // afterwards the shell replaces itself with a normal login shell.
-                args = ["-i", "-c", "\(command); exec -a -\(name) \(ProcInfo.shellEscape(shell))"]
+                // That shell needs the history variables again, as the first has used them up.
+                let vars = history.map { "\($0.key)=\(ProcInfo.shellEscape($0.value)) " }.joined()
+                args = ["-i", "-c", "\(command); \(vars)exec -a -\(name) \(ProcInfo.shellEscape(shell))"]
             case "fish":
                 args = ["-C", command]
             default:
                 typed = command
             }
         }
-        var env = ProcessInfo.processInfo.environment
         for k in ["PWD", "OLDPWD", "SHLVL", "TERM_SESSION_ID", "ITERM_SESSION_ID", "__CFBundleIdentifier"] {
             env.removeValue(forKey: k)
         }

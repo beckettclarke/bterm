@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // `restoreSession` took the file off disk; write the restored state back straight away.
         Session.save()
         Session.startAutosave()
+        PaneHistory.prune(keeping: Set(TerminalWindowController.all.flatMap(\.tabs).flatMap(\.panes).map(\.historyID)))
         Settings.scanFonts()
         // Ask about notifications once the first window is up, so the system's dialog doesn't
         // land on top of the onboarding card.

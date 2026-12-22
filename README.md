@@ -128,6 +128,7 @@ bterm/
 │   ├── BTermView.swift                 SwiftTerm view subclass: smooth scroll, caret glide, drops, OSC 133
 │   ├── TabBarView.swift                layer-built tabs, sliding indicator, drag to reorder, rename
 │   ├── Session.swift                   saving and restoring windows, tabs and scrollback
+│   ├── History.swift                   a separate command history for every pane
 │   ├── StatusBarView.swift             process · folder · git branch · grid size
 │   ├── CommandPalette.swift            fuzzy command menu
 │   ├── SettingsWindow.swift            sidebar, theme cards, live font preview, shortcuts and profiles pages
@@ -160,7 +161,7 @@ Environment variables read at launch, for testing and screenshots. Run the binar
 | `BTERM_SLOWMO=10` | Slows every animation down ten times. |
 | `BTERM_SETTINGS_PAGE=1` | Opens Settings on that page. |
 | `BTERM_SNAPSHOT=out.png` | Renders the key window to a PNG after `BTERM_SNAPSHOT_DELAY` seconds (default 4), then quits. |
-| `BTERM_DATA_DIR=/tmp/bterm` | Keeps that run's saved session out of `~/Library/Application Support`, so a development build never restores or overwrites the installed app's. |
+| `BTERM_DATA_DIR=/tmp/bterm` | Keeps that run's saved session and pane histories out of `~/Library/Application Support`, so a development build never restores or overwrites the installed app's. |
 
 bterm also opens folders handed to it on the command line (`bterm ~/project`), and `bterm://window?path=/x` or `bterm://tab?path=/x` links open a folder in a new window or a tab of the front one.
 
