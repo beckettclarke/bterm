@@ -60,9 +60,9 @@ struct Theme: Codable, Equatable {
     static func imported(from data: Data, name: String) -> Theme? {
         guard let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               let bg = color(dict["Background Color"]) else { return nil }
-        let fg = color(dict["Foreground Color"]) ?? (luminance(bg) > 0x7f7f7f ? 0x111111 : 0xeeeeee)
+        let fg = color(dict["Foreground Color"]) ?? (luminance(bg) > 127 ? 0x111111 : 0xeeeeee)
         func ansi(_ i: Int) -> UInt32 { color(dict["Ansi \(i) Color"]) ?? vercel.ansi[i] }
-        let dark = luminance(bg) < 0x7f7f7f
+        let dark = luminance(bg) < 128
         let id = "imported:" + UUID().uuidString
         return Theme(id: id, name: name, isDark: dark, bg: bg,
                      chrome: blend(bg, fg, dark ? 0.04 : 0.02), panel: blend(bg, fg, dark ? 0.07 : 0.05),
@@ -85,12 +85,13 @@ struct Theme: Codable, Equatable {
         guard let c = value as? [String: Any],
               let r = c["Red Component"] as? Double, let g = c["Green Component"] as? Double,
               let b = c["Blue Component"] as? Double else { return nil }
-        return (UInt32((r * 255).rounded()) << 16) | (UInt32((g * 255).rounded()) << 8) | UInt32((b * 255).rounded())
+        func byte(_ v: Double) -> UInt32 { UInt32((min(max(v, 0), 1) * 255).rounded()) }
+        return (byte(r) << 16) | (byte(g) << 8) | byte(b)
     }
 
     /// Perceived brightness of a color, 0...255.
     private static func luminance(_ c: UInt32) -> UInt32 {
-        (0x2126 * ((c >> 16) & 0xff) + 0x7152 * ((c >> 8) & 0xff) + 0x0722 * (c & 0xff)) >> 16
+        (2126 * ((c >> 16) & 0xff) + 7152 * ((c >> 8) & 0xff) + 722 * (c & 0xff)) / 10000
     }
 
     static let vercel = Theme(
