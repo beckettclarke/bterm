@@ -84,6 +84,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private var page: Page = .appearance
     private var refreshers: [() -> Void] = []
     private var appearanceKey = ""
+    private var customThemeIDs: [String] = []
     private var observer: NSObjectProtocol?
 
     static let size = NSSize(width: 800, height: 640)
@@ -161,6 +162,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func settingsChanged() {
+        let customIDs = Settings.shared.customThemes.map(\.id)
         if Settings.shared.theme.id != appearanceKey {
             // Re-skin: cross-fade the whole window into the new palette.
             if Motion.enabled {
@@ -170,7 +172,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                 root.layer?.add(fade, forKey: "theme")
             }
             applyTheme()
+            customThemeIDs = customIDs
             show(page: page, animated: false)
+        } else if page == .appearance && customIDs != customThemeIDs {
+            customThemeIDs = customIDs
+            show(page: .appearance, animated: false)
         } else {
             refreshers.forEach { $0() }
         }
@@ -181,8 +187,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         page = p
         sidebar.select(p.rawValue, animated: animated)
         refreshers.removeAll()
+        if p == .appearance { customThemeIDs = Settings.shared.customThemes.map(\.id) }
 
         let built = build(p)
+        refreshers.forEach { $0() }
         // Pages taller than the window scroll; the rest fill it as before.
         let v: NSView
         if let page = built as? SettingsPage, page.contentHeight > content.bounds.height {
@@ -297,7 +305,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         removeButton.onAction { [weak removePopup] _ in
             guard let name = removePopup?.titleOfSelectedItem, !name.isEmpty else { return }
             Settings.shared.customThemes.removeAll { $0.name == name }
-            NotificationCenter.default.post(name: .btermSettingsChanged, object: nil)
         }
         refreshers.append { [weak removePopup, weak removeButton] in
             guard let removePopup else { return }
