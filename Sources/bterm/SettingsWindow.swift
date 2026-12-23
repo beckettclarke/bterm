@@ -251,6 +251,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     private func buildProfiles(_ page: SettingsPage) {
         let list = ProfileList(theme: page.theme)
+        list.onLayoutChange = { [weak self] in self?.show(page: .profiles, animated: false) }
         page.add(list, height: list.height, spacing: 0)
         let add = NSButton(title: "Add Profile", target: nil, action: nil)
         add.bezelStyle = .rounded

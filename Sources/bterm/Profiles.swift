@@ -31,6 +31,7 @@ extension Settings {
 
 /// The Profiles page: a card per profile with its name, folder and optional command.
 final class ProfileList: FlippedView {
+    var onLayoutChange: (() -> Void)?
     private var cards: [ProfileCard] = []
     private let theme: Theme
 
@@ -78,6 +79,7 @@ final class ProfileList: FlippedView {
         all.remove(at: index)
         Settings.shared.profiles = all
         rebuild()
+        onLayoutChange?()
     }
 
     override func layout() {
@@ -92,6 +94,7 @@ final class ProfileCard: FlippedView {
     var onChange: ((Profile) -> Void)?
     var onRemove: (() -> Void)?
 
+    private let profileID: UUID
     private let nameField: NSTextField
     private let folderField: NSTextField
     private let commandField: NSTextField
@@ -110,6 +113,7 @@ final class ProfileCard: FlippedView {
             f.controlSize = .small
             return f
         }
+        profileID = profile.id
         nameField = field(profile.name)
         folderField = field(profile.directory)
         commandField = field(profile.command ?? "")
@@ -125,6 +129,7 @@ final class ProfileCard: FlippedView {
         layer?.backgroundColor = theme.panelColor.cgColor
 
         for f in [nameField, folderField, commandField] {
+            f.cell?.sendsActionOnEndEditing = true
             f.onAction { [weak self] _ in self?.changed() }
             addSubview(f)
         }
@@ -144,9 +149,11 @@ final class ProfileCard: FlippedView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     private func changed() {
-        onChange?(Profile(name: nameField.stringValue.trimmingCharacters(in: .whitespaces),
-                          directory: (folderField.stringValue as NSString).expandingTildeInPath,
-                          command: commandField.stringValue.isEmpty ? nil : commandField.stringValue))
+        var updated = Profile(name: nameField.stringValue.trimmingCharacters(in: .whitespaces),
+                              directory: (folderField.stringValue as NSString).expandingTildeInPath,
+                              command: commandField.stringValue.isEmpty ? nil : commandField.stringValue)
+        updated.id = profileID
+        onChange?(updated)
     }
 
     private func chooseFolder() {
