@@ -152,10 +152,12 @@ final class Onboarding: NSView {
 
     private func settingsChanged() {
         guard Settings.shared.theme.id != theme.id else { return refreshers.forEach { $0() } }
-        let fade = CATransition()
-        fade.type = .fade
-        fade.duration = 0.3
-        clip.layer?.add(fade, forKey: "theme")
+        if Motion.enabled {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.3
+            clip.layer?.add(fade, forKey: "theme")
+        }
         applyTheme()
         showPage(animated: false)
     }
@@ -295,16 +297,35 @@ final class Onboarding: NSView {
         let columns = 3, gap: CGFloat = 12
         let w = ((rect.width - gap * CGFloat(columns - 1)) / CGFloat(columns)).rounded(.down)
         let h: CGFloat = 132
-        for (i, t) in Theme.all.enumerated() {
+        let all = Theme.all
+        let rows = (all.count + columns - 1) / columns
+        let totalH = CGFloat(rows) * h + CGFloat(max(0, rows - 1)) * gap
+        let host: NSView
+        if totalH > rect.height {
+            let scroll = NSScrollView(frame: rect)
+            scroll.hasVerticalScroller = true
+            scroll.autohidesScrollers = true
+            scroll.drawsBackground = false
+            scroll.backgroundColor = .clear
+            let doc = FlippedView(frame: NSRect(x: 0, y: 0, width: rect.width, height: totalH))
+            scroll.documentView = doc
+            v.addSubview(scroll)
+            host = doc
+        } else {
+            host = v
+        }
+        let ox = host === v ? rect.minX : 0
+        let oy = host === v ? rect.minY : 0
+        for (i, t) in all.enumerated() {
             let preview = MiniTerminal(theme: t)
             let tile = ChoiceTile(title: t.name, theme: theme, preview: preview,
-                                  selected: t.id == Settings.shared.themeID) {
+                                  selected: t.id == Settings.shared.resolvedThemeID) {
                 Settings.shared.previewThemeID = nil
-                Settings.shared.themeID = t.id
+                Settings.shared.pick(theme: t.id)
             }
             let col = CGFloat(i % columns), row = CGFloat(i / columns)
-            tile.frame = NSRect(x: rect.minX + col * (w + gap), y: rect.minY + row * (h + gap), width: w, height: h)
-            v.addSubview(tile)
+            tile.frame = NSRect(x: ox + col * (w + gap), y: oy + row * (h + gap), width: w, height: h)
+            host.addSubview(tile)
         }
     }
 
