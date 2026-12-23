@@ -16,10 +16,15 @@ final class BTermView: LocalProcessTerminalView {
     var onContextMenu: ((BTermView) -> NSMenu?)?
     /// Asked before a multi-line paste goes to a shell that can't take it safely; call back with the answer.
     var onPasteCheck: ((String, @escaping (Bool) -> Void) -> Void)?
+    /// Fired when ⌘-hover moves over a token (nil to dismiss preview).
+    var onHoverToken: ((TerminalToken.Match?, NSPoint) -> Void)?
+    /// Fired when ⌘-click opens a detected file path.
+    var onOpenFile: ((TerminalToken.FileLocation) -> Void)?
 
     /// When a key was last typed into this terminal, to tell typing from output.
     var lastTypedAt: CFTimeInterval = 0
     private var wasAlternate = false
+    private var mouseDownPoint: NSPoint?
 
     var smoothScroll = true
     var cursorGlide = true
@@ -153,6 +158,59 @@ final class BTermView: LocalProcessTerminalView {
             if ch != "\0" && ch != " " { return false }
         }
         return true
+    }
+
+    /// Reads the text of a single visible buffer row and returns the token at `point` (in view coords).
+    func tokenAt(viewPoint point: NSPoint) -> String? {
+        let t = terminal!
+        guard cellWidth > 0, cellHeight > 0, t.cols > 0 else { return nil }
+        let col = min(max(0, Int(point.x / cellWidth)), t.cols - 1)
+        let screenRow = Int((bounds.height - point.y) / cellHeight)
+        guard screenRow >= 0, screenRow < t.rows else { return nil }
+        let row = min(max(0, screenRow + t.buffer.yDisp), max(0, bufferRowCount - 1))
+        guard let line = t.bufferLine(atRow: row) else { return nil }
+        var chars: [Character] = []
+        chars.reserveCapacity(t.cols)
+        var c = 0
+        while c < t.cols {
+            let cell = line[c]
+            let ch = t.getCharacter(for: cell)
+            chars.append(ch == "\0" ? " " : ch)
+            let w = max(1, Int(cell.width))
+            if w > 1 { for _ in 1..<w { chars.append(" ") } }
+            c += w
+        }
+        return TerminalToken.token(in: String(chars), at: col)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        mouseDownPoint = convert(event.locationInWindow, from: nil)
+        super.mouseDown(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let upPoint = convert(event.locationInWindow, from: nil)
+        let moved = mouseDownPoint.map { hypot($0.x - upPoint.x, $0.y - upPoint.y) } ?? 99
+        mouseDownPoint = nil
+        if event.modifierFlags.contains(.command), event.clickCount == 1, moved < 4,
+           terminal.mouseMode == .off,
+           let token = tokenAt(viewPoint: upPoint),
+           case .file(let loc) = TerminalToken.detect(token: token, cwd: currentDirectory) {
+            onOpenFile?(loc)
+            return
+        }
+        super.mouseUp(with: event)
+    }
+
+    func updateHoverPreview(windowPoint: NSPoint, commandHeld: Bool) {
+        let point = convert(windowPoint, from: nil)
+        guard commandHeld, bounds.contains(point), terminal.mouseMode == .off,
+              let token = tokenAt(viewPoint: point),
+              let match = TerminalToken.detect(token: token, cwd: currentDirectory) else {
+            onHoverToken?(nil, point)
+            return
+        }
+        onHoverToken?(match, point)
     }
 
     // MARK: smooth scrolling

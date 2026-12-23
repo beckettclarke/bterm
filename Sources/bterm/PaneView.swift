@@ -18,6 +18,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     /// A command ended: its exit code when the shell reported it, how long it ran, and its name.
     var onCommandFinished: ((PaneView, Int32?, TimeInterval, String?) -> Void)?
     var onBell: ((PaneView) -> Void)?
+    var onOpenFile: ((TerminalToken.FileLocation) -> Void)?
 
     /// Names this pane's command history, kept when the pane is restored (see `PaneHistory`).
     let historyID: String
@@ -34,10 +35,12 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     private var appliedCursor: CursorShape?
     private let suggestions = SuggestionView()
     private let ghost = GhostTextView()
+    private let hoverPreview = HoverPreviewView()
     /// What the visible suggestions complete; nil while they're hidden.
     private var suggesting: SuggestionRequest?
     private var lookup: SuggestionRequest?
     private var ghostLookup: String?
+    private var activeHover: TerminalToken.Match?
     private var refreshPending = false
 
     private var inset: NSEdgeInsets { Settings.shared.padding.inset }
@@ -64,8 +67,10 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         suggestions.isHidden = true
         suggestions.onPick = { [weak self] i in self?.acceptSuggestion(i) }
         ghost.isHidden = true
+        hoverPreview.isHidden = true
         addSubview(ghost)
         addSubview(suggestions)
+        addSubview(hoverPreview)
         PaneView.installKeyMonitor()
         term.processDelegate = self
         term.onFocus = { [weak self] _ in self.map { $0.onFocus?($0) } }
@@ -77,6 +82,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         term.onBlur = { [weak self] _ in
             self?.hideSuggestions()
             self?.hideGhost()
+            self?.hideHoverPreview()
         }
         term.onBell = { [weak self] _ in
             self?.flash()
@@ -86,12 +92,18 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         term.onCommandFinished = { [weak self] code in self?.commandFinished(code) }
         term.onScroll = { [weak self] term in
             self?.updateThumb()
+            self?.hideHoverPreview()
             if term.canScroll && term.scrollPosition < 1 {
                 self?.hideSuggestions()
                 self?.hideGhost()
             }
         }
         term.onDropHighlight = { [weak self] on in self?.setRing(visible: on, color: self?.theme.accentColor) }
+        term.onHoverToken = { [weak self] match, point in self?.updateHover(match, at: point) }
+        term.onOpenFile = { [weak self] loc in
+            self?.hideHoverPreview()
+            self?.onOpenFile?(loc)
+        }
         applySettings()
         if let scrollback {
             pendingScrollback = scrollback
@@ -199,6 +211,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         term.apply(theme: theme, glass: s.glass)
         suggestions.apply(theme: theme, font: s.font)
         ghost.apply(theme: theme, font: s.font)
+        hoverPreview.apply(theme: theme)
         if !s.pathSuggestions { hideSuggestions() }
         if !s.historySuggestions { hideGhost() }
         if term.font.fontName != s.font.fontName || term.font.pointSize != s.font.pointSize {
@@ -268,8 +281,19 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
 
     /// Keys for the suggestion list go to it before the terminal (whose `keyDown` can't be overridden).
     private static var keyMonitor: Any?
+    private static var hoverMonitor: Any?
 
     private static func installKeyMonitor() {
+        if hoverMonitor == nil {
+            hoverMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .flagsChanged]) { event in
+                guard let window = event.window ?? NSApp.keyWindow,
+                      let controller = window.windowController as? TerminalWindowController,
+                      let pane = controller.focusedPane else { return event }
+                let loc = event.type == .mouseMoved ? event.locationInWindow : window.mouseLocationOutsideOfEventStream
+                pane.term.updateHoverPreview(windowPoint: loc, commandHeld: event.modifierFlags.contains(.command))
+                return event
+            }
+        }
         guard keyMonitor == nil else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard let term = event.window?.firstResponder as? BTermView,
@@ -409,6 +433,45 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         }
         guard !chunk.isEmpty else { return }
         term.send(txt: chunk)
+    }
+
+    // MARK: ⌘-hover previews
+
+    private func updateHover(_ match: TerminalToken.Match?, at termPoint: NSPoint) {
+        guard let match else { return hideHoverPreview() }
+        if match == activeHover, !hoverPreview.isHidden {
+            placeHoverPreview(at: termPoint, size: hoverPreview.frame.size)
+            return
+        }
+        activeHover = match
+        TerminalToken.loadPreview(for: match) { [weak self] payload in
+            guard let self, self.activeHover == match, let payload else { return }
+            let size = self.hoverPreview.show(payload)
+            self.placeHoverPreview(at: termPoint, size: size)
+            if self.hoverPreview.isHidden {
+                self.hoverPreview.isHidden = false
+                if Motion.enabled, let l = self.hoverPreview.layer {
+                    l.add(Motion.fade(from: 0, to: 1, duration: 0.12), forKey: "fade")
+                }
+            }
+        }
+    }
+
+    func hideHoverPreview() {
+        activeHover = nil
+        if !hoverPreview.isHidden { hoverPreview.isHidden = true }
+    }
+
+    private func placeHoverPreview(at termPoint: NSPoint, size: NSSize) {
+        // PaneView is non-flipped (y grows up): place card above the hovered point, or below if near top.
+        let px = term.frame.minX + termPoint.x
+        let py = term.frame.minY + termPoint.y
+        let x = min(max(8, px - size.width / 2), bounds.width - size.width - 8)
+        let above = py + 18
+        let y = (above + size.height <= bounds.height - 8) ? above : max(8, py - size.height - 18)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        hoverPreview.frame = NSRect(x: x.rounded(), y: y.rounded(), width: size.width, height: size.height)
+        CATransaction.commit()
     }
 
     private func showSuggestions(_ items: [SuggestionItem], for request: SuggestionRequest) {

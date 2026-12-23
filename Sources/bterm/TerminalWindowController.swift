@@ -287,6 +287,10 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         pane.onActivity = { [weak self] p in self?.paneActivity(p) }
         pane.onCommandFinished = { [weak self] p, code, duration, name in self?.commandFinished(p, code: code, duration: duration, name: name) }
         pane.onBell = { [weak self] p in self?.bellRang(p) }
+        pane.onOpenFile = { [weak self] loc in
+            let message = TerminalToken.open(loc)
+            self?.showToast(message, symbol: loc.isDirectory ? "folder" : "doc.text")
+        }
         pane.term.onContextMenu = { [weak self] term in self.map { $0.menu(for: term) } }
         pane.term.onPasteCheck = { [weak self, weak pane] text, answer in
             guard let self, let pane else { return answer(false) }
