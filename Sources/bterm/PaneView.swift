@@ -152,7 +152,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
                 // afterwards the shell replaces itself with a normal login shell.
                 // That shell needs the history variables again, as the first has used them up.
                 let vars = history.map { "\($0.key)=\(ProcInfo.shellEscape($0.value)) " }.joined()
-                args = ["-i", "-c", "\(command); \(vars)exec -a -\(name) \(ProcInfo.shellEscape(shell))"]
+                args = ["-i", "-c", "\(command)\n\(vars)exec -a -\(name) \(ProcInfo.shellEscape(shell))"]
             case "fish":
                 args = ["-C", command]
             default:
