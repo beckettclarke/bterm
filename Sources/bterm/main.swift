@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let firstLaunch = Onboarding.isFirstLaunch
         GitSuggestions.register()
         TaskSuggestions.register()
+        DirectoryFrecency.register()
         Updater.app.start()
         NSApp.mainMenu = buildMenu()
         // Windows that follow the system appearance re-theme when it changes.
@@ -148,6 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         Session.save()
+        DirectoryFrecency.flush()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

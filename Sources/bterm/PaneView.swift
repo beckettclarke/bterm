@@ -443,10 +443,15 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     private var commandStartedAt: Date?
     private var idleTicks = 0
     private var commandName: String?
+    private var lastRecordedDir: String?
 
     /// Once a second from the window: catches a command that ended without the shell saying so,
     /// and learns the name of the program that is running.
     func poll() {
+        if let dir = directory, dir != lastRecordedDir {
+            lastRecordedDir = dir
+            DirectoryFrecency.record(dir)
+        }
         if term.isRunningCommand {
             idleTicks = 0
             if commandStartedAt == nil { commandStartedAt = Date() }
