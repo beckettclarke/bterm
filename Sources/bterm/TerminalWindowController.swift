@@ -253,8 +253,11 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         timer?.invalidate()
+        for t in tabs {
+            Self.closedTabs.append(saved(t))
+            if Self.closedTabs.count > 10 { Self.closedTabs.removeFirst() }
+        }
         for p in tabs.flatMap(\.panes) { p.terminate() }
-        for t in tabs { Self.closedTabs.append(saved(t)) }
         tabs.removeAll()
         TerminalWindowController.all.removeAll { $0 === self }
     }
@@ -420,9 +423,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     /// Removes a pane from its tab; collapses single-child splits and closes empty tabs.
     private func remove(pane: PaneView) {
         guard let tab = tab(of: pane) else { return }
-        if !pane.exited { pane.terminate() }
         let index = tab.panes.firstIndex(of: pane) ?? 0
         guard detach(pane) else { closeTab(id: tab.id, confirmed: true); return }
+        if !pane.exited { pane.terminate() }
         // Focus the pane that took its place.
         let remaining = tab.panes
         let next = remaining[min(index, remaining.count - 1)]
@@ -636,10 +639,10 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             confirm(busy: busy, message: "Close this tab?") { [weak self] in self?.closeTab(id: id, confirmed: true) }
             return
         }
-        for p in tab.panes where !p.exited { p.terminate() }
-        // Kept for "Reopen Closed Tab": its output comes back above a fresh shell in the same folder.
+        // Kept for "Reopen Closed Tab": snapshot before terminating so cwd, scrollback and command survive.
         Self.closedTabs.append(saved(tab))
         if Self.closedTabs.count > 10 { Self.closedTabs.removeFirst() }
+        for p in tab.panes where !p.exited { p.terminate() }
         tabs.remove(at: i)
         if tabs.isEmpty {
             closingConfirmed = true
