@@ -145,7 +145,7 @@ final class KeyRecorderButton: NSControl {
             guard let self, self.recording else { return event }
             switch event.keyCode {
             case 53: break                                   // Esc: keep the current key
-            case 51, 117: Settings.shared.setShortcut(self.shortcut, to: .none)
+            case 51, 117: Settings.shared.setShortcut(self.shortcut, to: Shortcut.Key.none)
             default:
                 guard let pressed = Shortcut.Key(event: event) else { NSSound.beep(); return nil }
                 Settings.shared.setShortcut(self.shortcut, to: pressed)
