@@ -144,6 +144,12 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         bar.onRename = { [weak self] id, name in self?.renamed(id: id, to: name) }
         bar.menuForTab = { [weak self] id in self?.menu(forTab: id) }
 
+        let status = root.statusBar
+        status.onClickProcess = { [weak self] v in self?.showProcessMenu(from: v) }
+        status.onClickDirectory = { [weak self] v in self?.showDirectoryMenu(from: v) }
+        status.onClickBranch = { [weak self] v in self?.showBranchMenu(from: v) }
+        status.onClickExitCode = { [weak self] _ in self?.selectCommandOutput(nil) }
+
         applySettings(animated: false)
         settingsObserver = NotificationCenter.default.addObserver(
             forName: .btermSettingsChanged, object: nil, queue: .main
@@ -877,6 +883,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             }
         }
         let t = pane.term.terminal!
+        let processText = pane.runningDuration.map { "\(pane.processLabel) · \(Self.duration($0))" } ?? pane.processLabel
         // A * marks a branch with uncommitted changes, as shell prompts do.
         var dirty: Bool?
         if let branch, let dir {
@@ -884,14 +891,15 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
                 guard let self, let pane, self.focusedPane === pane,
                       self.branchCache?.dir == dir, self.branchCache?.branch == branch else { return }
                 let term = pane.term.terminal!
-                self.root.statusBar.update(process: pane.processLabel, running: pane.isBusy,
+                let liveProc = pane.runningDuration.map { "\(pane.processLabel) · \(Self.duration($0))" } ?? pane.processLabel
+                self.root.statusBar.update(process: liveProc, running: pane.isBusy,
                                            directory: ProcInfo.abbreviate(dir),
                                            branch: isDirty == true ? branch + "*" : branch,
                                            cols: term.cols, rows: term.rows,
                                            exitCode: pane.term.lastExitCode)
             }
         }
-        root.statusBar.update(process: pane.processLabel,
+        root.statusBar.update(process: processText,
                               running: pane.isBusy,
                               directory: dir.map(ProcInfo.abbreviate),
                               branch: branch.map { dirty == true ? $0 + "*" : $0 },
@@ -899,6 +907,110 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
                               exitCode: pane.term.lastExitCode)
         let title = pane.oscTitle.isEmpty ? (dir.map(ProcInfo.abbreviate) ?? "bterm") : pane.oscTitle
         if window?.title != title { window?.title = title }
+    }
+
+    // MARK: interactive status bar menus
+
+    private func showProcessMenu(from anchor: NSView) {
+        guard let pane = focusedPane else { return }
+        let pid = pane.term.foregroundPid
+        let cmdline = ProcInfo.commandLine(of: pid)
+        let m = NSMenu()
+        m.autoenablesItems = false
+        let header = NSMenuItem(title: pid > 0 ? "\(pane.processLabel) · pid \(pid)" : pane.processLabel, action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        m.addItem(header)
+        if let cmdline, !cmdline.isEmpty {
+            let clipped = cmdline.count > 52 ? String(cmdline.prefix(52)) + "…" : cmdline
+            let cmdItem = NSMenuItem(title: clipped, action: nil, keyEquivalent: "")
+            cmdItem.isEnabled = false
+            m.addItem(cmdItem)
+            m.addItem(.separator())
+            m.addItem(ActionMenuItem("Copy Command", symbol: "doc.on.doc") { [weak self] in
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(cmdline, forType: .string)
+                self?.showToast("Command copied", symbol: "doc.on.doc")
+            })
+        }
+        if pane.term.isRunningCommand {
+            m.addItem(.separator())
+            m.addItem(ActionMenuItem("Send Interrupt (⌃C)", symbol: "stop.circle") { [weak pane] in
+                pane?.term.send([0x03])
+            })
+        }
+        m.popUp(positioning: nil, at: NSPoint(x: 0, y: -4), in: anchor)
+    }
+
+    private func showDirectoryMenu(from anchor: NSView) {
+        guard let pane = focusedPane, let dir = pane.directory else { return }
+        let m = NSMenu()
+        m.autoenablesItems = false
+        m.addItem(ActionMenuItem("Reveal in Finder", symbol: "arrow.up.forward.square") {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: dir)])
+        })
+        m.addItem(ActionMenuItem("Copy Path", symbol: "doc.on.doc") { [weak self] in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(dir, forType: .string)
+            self?.showToast("Path copied", symbol: "doc.on.doc")
+        })
+        m.addItem(ActionMenuItem("Open in New Tab", symbol: "plus.square.on.square") { [weak self] in
+            self?.addTab(cwd: dir, animated: true)
+        })
+        // Quick jump to parent folders when at an idle prompt.
+        if !pane.term.isRunningCommand {
+            var parents: [String] = []
+            var cur = URL(fileURLWithPath: dir)
+            for _ in 0..<4 {
+                let p = cur.deletingLastPathComponent()
+                if p.path == cur.path { break }
+                parents.append(p.path)
+                cur = p
+            }
+            if !parents.isEmpty {
+                m.addItem(.separator())
+                let heading = NSMenuItem(title: "Jump to Parent", action: nil, keyEquivalent: "")
+                heading.isEnabled = false
+                m.addItem(heading)
+                for p in parents {
+                    m.addItem(ActionMenuItem(ProcInfo.abbreviate(p), symbol: "folder") { [weak pane] in
+                        pane?.term.send(txt: "cd \(ProcInfo.shellEscape(p))\r")
+                    })
+                }
+            }
+        }
+        m.popUp(positioning: nil, at: NSPoint(x: 0, y: -4), in: anchor)
+    }
+
+    private func showBranchMenu(from anchor: NSView) {
+        guard let pane = focusedPane, let dir = pane.directory, let branch = branchCache?.branch else { return }
+        GitSuggestions.branches(in: dir, includeTags: false) { [weak self, weak pane, weak anchor] branches in
+            guard let self, let pane, let anchor else { return }
+            let m = NSMenu()
+            m.autoenablesItems = false
+            m.addItem(ActionMenuItem("Copy Branch Name", symbol: "doc.on.doc") { [weak self] in
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(branch, forType: .string)
+                self?.showToast("Copied \(branch)", symbol: "doc.on.doc")
+            })
+            if let remoteURL = GitSuggestions.remoteWebURL(in: dir) {
+                m.addItem(ActionMenuItem("Open Remote in Browser", symbol: "safari") {
+                    NSWorkspace.shared.open(remoteURL)
+                })
+            }
+            let others = branches.filter { !$0.isCurrent }.prefix(10)
+            if !others.isEmpty, !pane.term.isRunningCommand {
+                m.addItem(.separator())
+                let heading = NSMenuItem(title: "Switch Branch", action: nil, keyEquivalent: "")
+                heading.isEnabled = false
+                m.addItem(heading)
+                for b in others {
+                    m.addItem(ActionMenuItem(b.name, symbol: "arrow.triangle.branch") { [weak pane] in
+                        pane?.term.send(txt: "git switch \(ProcInfo.shellEscape(b.name))\r")
+                    })
+                }
+            }
+            m.popUp(positioning: nil, at: NSPoint(x: 0, y: -4), in: anchor)
+        }
     }
 
     // MARK: settings

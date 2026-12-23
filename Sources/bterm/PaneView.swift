@@ -639,6 +639,13 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         return nil
     }
 
+    /// How long the current foreground command has been running, once it passes a second.
+    var runningDuration: TimeInterval? {
+        guard term.isRunningCommand, let since = commandStartedAt else { return nil }
+        let elapsed = Date().timeIntervalSince(since)
+        return elapsed >= 2 ? elapsed : nil
+    }
+
     var processLabel: String {
         if exited { return exitStatus.map { "exited · \($0)" } ?? "exited" }
         return busyName ?? term.foregroundName ?? (ProcInfo.loginShell as NSString).lastPathComponent
