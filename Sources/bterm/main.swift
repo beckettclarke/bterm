@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         TaskSuggestions.register()
         DirectoryFrecency.register()
         SystemSuggestions.register()
+        FlagSuggestions.register()
         Updater.app.start()
         NSApp.mainMenu = buildMenu()
         // Windows that follow the system appearance re-theme when it changes.
