@@ -366,7 +366,8 @@ final class PaletteTrigger: NSView {
             .foregroundColor: hovering ? theme.fgColor : theme.mutedColor])
         let ts = text.size()
         text.draw(at: NSPoint(x: 28, y: (bounds.height - ts.height) / 2))
-        drawKbd("⌘P", rightEdge: bounds.width - 6, theme: theme, in: bounds)
+        let kbd = Shortcut.palette.label
+        if !kbd.isEmpty { drawKbd(kbd, rightEdge: bounds.width - 6, theme: theme, in: bounds) }
     }
 
     override func updateTrackingAreas() {
@@ -469,8 +470,13 @@ final class TabBarView: NSControl {
         addButton.onClick = { [weak self] in self?.onNew?() }
         overflowButton.onClick = { [weak self] in self?.showOverflow() }
         trigger.onClick = { [weak self] in self?.onPalette?() }
-        addButton.toolTip = "New Tab (⌘T)"
+        updateShortcutLabels()
         overflowButton.toolTip = "More tabs"
+    }
+
+    private func updateShortcutLabels() {
+        let key = Shortcut.newTab.label
+        addButton.toolTip = key.isEmpty ? "New Tab" : "New Tab (\(key))"
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -487,6 +493,7 @@ final class TabBarView: NSControl {
         addButton.applyTheme(t)
         overflowButton.applyTheme(t)
         trigger.applyTheme(t)
+        updateShortcutLabels()
     }
 
     func update(tabs: [TabInfo], selected: UUID?, animated: Bool) {
