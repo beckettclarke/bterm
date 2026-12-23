@@ -77,7 +77,10 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         }
         term.onCommandStarted = { [weak self] in self?.commandStartedAt = Date() }
         term.onCommandFinished = { [weak self] code in self?.commandFinished(code) }
-        term.onScroll = { [weak self] _ in self?.updateThumb() }
+        term.onScroll = { [weak self] term in
+            self?.updateThumb()
+            if term.canScroll && term.scrollPosition < 1 { self?.hideSuggestions() }
+        }
         term.onDropHighlight = { [weak self] on in self?.setRing(visible: on, color: self?.theme.accentColor) }
         applySettings()
         if let scrollback {

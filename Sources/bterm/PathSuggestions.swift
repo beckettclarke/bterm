@@ -67,59 +67,77 @@ enum PathCompletion {
 
     /// Splits the line like a shell would, keeping the last word.
     private static func lastWord(of line: String) -> Word? {
-        var word = Word()
-        var previous: String?
-        var escaped = false
+        var start = line.startIndex
+        while true {
+            var word = Word()
+            var previous: String?
+            var escaped = false
+            var openQuoteIndex: String.Index?
+            var openQuoteAtBoundary = true
+            var prevChar: Character?
 
-        func append(_ c: Character, literal: Bool) {
-            if word.typed.isEmpty { word.tildeExpands = c == "~" && !literal }
-            word.typed.append(c)
-            word.typedComponent.append(c)
-        }
-        func addValue(_ c: Character) {
-            word.value.append(c)
-            if c == "/" { word.typedComponent = ""; word.quoteInComponent = false }
-        }
-        func flush() {
-            if !word.typed.isEmpty { previous = word.value }
-            word = Word()
-        }
+            func append(_ c: Character, literal: Bool) {
+                if word.typed.isEmpty { word.tildeExpands = c == "~" && !literal }
+                word.typed.append(c)
+                word.typedComponent.append(c)
+            }
+            func addValue(_ c: Character) {
+                word.value.append(c)
+                if c == "/" { word.typedComponent = ""; word.quoteInComponent = false }
+            }
+            func flush() {
+                if !word.typed.isEmpty { previous = word.value }
+                word = Word()
+            }
 
-        for c in line {
-            if escaped {
-                append(c, literal: true)
-                addValue(c)
-                escaped = false
+            let boundaries: Set<Character> = [" ", "\t", ";", "|", "&", "(", ")", "<", ">", "=", "/"]
+            var idx = start
+            while idx < line.endIndex {
+                let c = line[idx]
+                defer { prevChar = c; idx = line.index(after: idx) }
+                if escaped {
+                    append(c, literal: true)
+                    addValue(c)
+                    escaped = false
+                    continue
+                }
+                if let q = word.quote {
+                    append(c, literal: true)
+                    if c == q { word.quote = nil; word.quoteInComponent = false; openQuoteIndex = nil }
+                    else if c == "\\" && q == "\"" { escaped = true }
+                    else { addValue(c) }
+                    continue
+                }
+                switch c {
+                case "\\":
+                    append(c, literal: true)
+                    escaped = true
+                case "'", "\"":
+                    append(c, literal: true)
+                    word.quote = c
+                    word.quoteInComponent = true
+                    openQuoteIndex = idx
+                    openQuoteAtBoundary = prevChar.map { boundaries.contains($0) } ?? true
+                case " ", "\t", ";", "|", "&", "(", ")", "<", ">":
+                    flush()
+                default:
+                    append(c, literal: false)
+                    addValue(c)
+                }
+            }
+            // An unclosed apostrophe mid-word (e.g. a folder like "Bob's Project" in the prompt)
+            // isn't a real shell quote; restart after it so the command that follows parses cleanly.
+            if let qIdx = openQuoteIndex, !openQuoteAtBoundary {
+                start = line.index(after: qIdx)
                 continue
             }
-            if let q = word.quote {
-                append(c, literal: true)
-                if c == q { word.quote = nil; word.quoteInComponent = false }
-                else if c == "\\" && q == "\"" { escaped = true }
-                else { addValue(c) }
-                continue
-            }
-            switch c {
-            case "\\":
-                append(c, literal: true)
-                escaped = true
-            case "'", "\"":
-                append(c, literal: true)
-                word.quote = c
-                word.quoteInComponent = true
-            case " ", "\t", ";", "|", "&", "(", ")", "<", ">":
-                flush()
-            default:
-                append(c, literal: false)
-                addValue(c)
-            }
+            // A trailing backslash is half an escape; wait for the next key.
+            guard !escaped else { return nil }
+            word.previous = previous
+            // Text replaced by a completion starts after the quote when the quote is part of it.
+            if word.quote != nil, word.quoteInComponent { word.quote = nil }
+            return word
         }
-        // A trailing backslash is half an escape; wait for the next key.
-        guard !escaped else { return nil }
-        word.previous = previous
-        // Text replaced by a completion starts after the quote when the quote is part of it.
-        if word.quote != nil, word.quoteInComponent { word.quote = nil }
-        return word
     }
 
     // MARK: listing
@@ -188,7 +206,7 @@ enum PathCompletion {
     private static func escape(_ name: String, quote: Character?) -> String {
         let special: Set<Character>
         switch quote {
-        case "'": return name
+        case "'": return name.replacingOccurrences(of: "'", with: "'\\''")
         case "\"": special = ["\"", "\\", "$", "`"]
         default: special = Set(" \t'\"\\$`!&;|()<>*?[]{}#^")
         }
