@@ -870,19 +870,24 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         }
         let t = pane.term.terminal!
         // A * marks a branch with uncommitted changes, as shell prompts do.
+        var dirty: Bool?
         if let branch, let dir {
-            ProcInfo.gitDirty(in: dir) { [weak self] dirty in
-                guard let self, dirty == true, self.branchCache?.branch == branch else { return }
+            dirty = ProcInfo.gitDirty(in: dir) { [weak self, weak pane] isDirty in
+                guard let self, let pane, self.focusedPane === pane,
+                      self.branchCache?.dir == dir, self.branchCache?.branch == branch else { return }
+                let term = pane.term.terminal!
                 self.root.statusBar.update(process: pane.processLabel, running: pane.isBusy,
                                            directory: ProcInfo.abbreviate(dir),
-                                           branch: branch + "*", cols: t.cols, rows: t.rows,
+                                           branch: isDirty == true ? branch + "*" : branch,
+                                           cols: term.cols, rows: term.rows,
                                            exitCode: pane.term.lastExitCode)
             }
         }
         root.statusBar.update(process: pane.processLabel,
                               running: pane.isBusy,
                               directory: dir.map(ProcInfo.abbreviate),
-                              branch: branch, cols: t.cols, rows: t.rows,
+                              branch: branch.map { dirty == true ? $0 + "*" : $0 },
+                              cols: t.cols, rows: t.rows,
                               exitCode: pane.term.lastExitCode)
         let title = pane.oscTitle.isEmpty ? (dir.map(ProcInfo.abbreviate) ?? "bterm") : pane.oscTitle
         if window?.title != title { window?.title = title }
