@@ -505,22 +505,30 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
 
     /// Grows the focused pane toward a direction by moving the divider on that side.
     func resizePane(dx: CGFloat, dy: CGFloat) {
-        guard let pane = focusedPane, let split = pane.superview as? PaneSplitView else { return }
-        let along = split.isVertical ? dx : dy
+        guard let pane = focusedPane else { return }
+        let wantVertical = dx != 0
+        let along = wantVertical ? dx : dy
         guard along != 0 else { return }
+        // Walk up nested splits to find the nearest one along the requested axis.
+        var child: NSView = pane
+        var split = pane.superview as? PaneSplitView
+        while let s = split, s.isVertical != wantVertical {
+            child = s
+            split = s.superview as? PaneSplitView
+        }
+        guard let split, split.isVertical == wantVertical else { return }
         let views = split.arrangedSubviews
-        let i = views.firstIndex(of: pane) ?? 0
+        guard views.count > 1, let i = views.firstIndex(of: child) else { return }
         let forward = along > 0
-        // The divider in the direction of growth, or the opposite one when the pane is at the end.
+        // The divider in the direction of movement, or the opposite one when the pane is at the end.
         let divider = forward ? (i + 1 < views.count ? i : i - 1) : (i > 0 ? i - 1 : i)
-        guard views.indices.contains(divider), divider >= 0 else { return }
-        let length = (split.isVertical ? split.bounds.width : split.bounds.height) / 20
-        let current = split.isVertical ? views[divider].frame.maxX : views[divider].frame.minY
-        // A divider after the pane moves forward to grow it; one before it moves back. Neither
-        // neighbour may be squeezed below a few columns.
-        let target = current + (divider == i ? length : -length)
-        let lower = split.isVertical ? views[divider + 1].frame.minX + 60 : views[divider + 1].frame.minY + 60
-        let upper = split.isVertical ? views[divider + 1].frame.maxX - 60 : views[divider].frame.maxY - 60
+        guard divider >= 0, divider + 1 < views.count else { return }
+        let step = (split.isVertical ? split.bounds.width : split.bounds.height) / 20
+        let current = split.isVertical ? views[divider].frame.maxX : views[divider].frame.maxY
+        let target = current + (forward ? step : -step)
+        let lower = (split.isVertical ? views[divider].frame.minX : views[divider].frame.minY) + 60
+        let upper = (split.isVertical ? views[divider + 1].frame.maxX : views[divider + 1].frame.maxY) - 60
+        guard lower <= upper else { return }
         split.setPosition(min(max(target, lower), upper), ofDividerAt: divider)
     }
 
