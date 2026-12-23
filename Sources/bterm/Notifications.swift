@@ -22,16 +22,24 @@ enum ShellIntegration {
     """
 
     static let bash = """
-    # bterm: prompt marks (\(Shortcut.previousPrompt.label) /\(Shortcut.nextPrompt.label) jump between commands)
-    # and exit codes in the status bar. Add to ~/.bashrc.
+    # bterm: prompt marks (\(Shortcut.previousPrompt.label) /\(Shortcut.nextPrompt.label) jump between commands),
+    # exit codes in the status bar and exact timing for notifications. Add to ~/.bashrc.
+    __bterm_preexec() {
+      [ -n "$_BTERM_IN_PROMPT" ] || [ -n "$_BTERM_CMD" ] && return
+      case "$BASH_COMMAND" in __bterm_prompt_command*|_BTERM_IN_PROMPT=*) return ;; esac
+      _BTERM_CMD=1
+      printf '\\e]133;C\\e\\\\'
+    }
     __bterm_prompt_command() {
       local code=$?
+      _BTERM_IN_PROMPT=1
       [ -n "$_BTERM_CMD" ] && printf '\\e]133;D;%s\\e\\\\' "$code"
       _BTERM_CMD=
       printf '\\e]133;A\\e\\\\'
       printf '\\e]7;file://%s%s\\e\\\\' "$HOSTNAME" "${PWD// /%20}"
     }
-    PROMPT_COMMAND="__bterm_prompt_command${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+    trap '__bterm_preexec' DEBUG
+    PROMPT_COMMAND="__bterm_prompt_command${PROMPT_COMMAND:+;$PROMPT_COMMAND};_BTERM_IN_PROMPT="
     """
 
     /// Puts the snippet on the clipboard and shows where it goes.
