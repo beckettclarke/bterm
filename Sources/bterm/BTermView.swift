@@ -277,9 +277,11 @@ final class BTermView: LocalProcessTerminalView {
         let top = t.buffer.yDisp
         let bottom = max(0, bufferRowCount - t.rows)
         if forward {
-            for row in (top + 1)...bottom where t.semanticRowKind(at: row) == .initial {
-                scrollTo(row: row)
-                return true
+            if top < bottom {
+                for row in (top + 1)...bottom where t.semanticRowKind(at: row) == .initial {
+                    scrollTo(row: row)
+                    return true
+                }
             }
             scrollTo(row: bottom)
             return false
