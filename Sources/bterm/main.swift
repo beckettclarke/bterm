@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Checked before the updater or the first window store anything in UserDefaults.
         let firstLaunch = Onboarding.isFirstLaunch
+        GitSuggestions.register()
         Updater.app.start()
         NSApp.mainMenu = buildMenu()
         // Windows that follow the system appearance re-theme when it changes.
