@@ -391,6 +391,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             shortcutItem("Clear Buffer", #selector(TerminalWindowController.clearBuffer(_:)), .clearBuffer),
             .separator(),
             find, findNext, findPrev,
+            shortcutItem("Search History…", #selector(TerminalWindowController.showHistoryPicker(_:)), .searchHistory),
             .separator(),
             shortcutItem("Select Command Output", #selector(TerminalWindowController.selectCommandOutput(_:)), .selectCommandOutput),
         ])

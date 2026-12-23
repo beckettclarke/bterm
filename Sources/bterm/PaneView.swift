@@ -33,9 +33,11 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     private var theme = Settings.shared.theme
     private var appliedCursor: CursorShape?
     private let suggestions = SuggestionView()
+    private let ghost = GhostTextView()
     /// What the visible suggestions complete; nil while they're hidden.
     private var suggesting: SuggestionRequest?
     private var lookup: SuggestionRequest?
+    private var ghostLookup: String?
     private var refreshPending = false
 
     private var inset: NSEdgeInsets { Settings.shared.padding.inset }
@@ -61,6 +63,8 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         addSubview(thumb)
         suggestions.isHidden = true
         suggestions.onPick = { [weak self] i in self?.acceptSuggestion(i) }
+        ghost.isHidden = true
+        addSubview(ghost)
         addSubview(suggestions)
         PaneView.installKeyMonitor()
         term.processDelegate = self
@@ -70,7 +74,10 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
             self.onActivity?(self)
             self.outputArrived()
         }
-        term.onBlur = { [weak self] _ in self?.hideSuggestions() }
+        term.onBlur = { [weak self] _ in
+            self?.hideSuggestions()
+            self?.hideGhost()
+        }
         term.onBell = { [weak self] _ in
             self?.flash()
             self.map { $0.onBell?($0) }
@@ -79,7 +86,10 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         term.onCommandFinished = { [weak self] code in self?.commandFinished(code) }
         term.onScroll = { [weak self] term in
             self?.updateThumb()
-            if term.canScroll && term.scrollPosition < 1 { self?.hideSuggestions() }
+            if term.canScroll && term.scrollPosition < 1 {
+                self?.hideSuggestions()
+                self?.hideGhost()
+            }
         }
         term.onDropHighlight = { [weak self] on in self?.setRing(visible: on, color: self?.theme.accentColor) }
         applySettings()
@@ -188,7 +198,9 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         thumb.layer?.backgroundColor = theme.mutedColor.withAlphaComponent(0.55).cgColor
         term.apply(theme: theme, glass: s.glass)
         suggestions.apply(theme: theme, font: s.font)
+        ghost.apply(theme: theme, font: s.font)
         if !s.pathSuggestions { hideSuggestions() }
+        if !s.historySuggestions { hideGhost() }
         if term.font.fontName != s.font.fontName || term.font.pointSize != s.font.pointSize {
             term.font = s.font
         }
@@ -224,6 +236,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         ring.frame = bounds
         placeThumb()
         placeSuggestions()
+        placeGhost()
         scheduleFlush()
     }
 
@@ -279,6 +292,19 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
                 case 36, 76: pane.hideSuggestions()                    // Return still runs the line
                 default: break
                 }
+            } else if !pane.ghost.text.isEmpty {
+                if event.keyCode == 124 && mods.isEmpty {              // → accepts full ghost suggestion
+                    pane.acceptGhost(wordOnly: false)
+                    return nil
+                } else if event.keyCode == 124 && mods == .option {    // ⌥→ accepts next word
+                    pane.acceptGhost(wordOnly: true)
+                    return nil
+                } else if event.keyCode == 53 && mods.isEmpty {        // Esc dismisses ghost
+                    pane.hideGhost()
+                    return nil
+                } else if [36, 76, 123, 125, 126].contains(event.keyCode) {
+                    pane.hideGhost()
+                }
             }
             // A non-typing key right after typing (↑ into history) ends the typing too.
             if isEdit(event, mods: mods) { term.lastTypedAt = CACurrentMediaTime() }
@@ -301,13 +327,15 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     /// The shell echoed something: look again at what's typed, once the echo settles.
     private func outputArrived() {
         let typing = CACurrentMediaTime() - term.lastTypedAt < 1
-        guard typing || suggesting != nil, !refreshPending else { return }
+        guard typing || suggesting != nil || !ghost.text.isEmpty, !refreshPending else { return }
         refreshPending = true
         // Line editors often redraw the whole line; read it after they finish.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
             guard let self else { return }
             self.refreshPending = false
-            self.refreshSuggestions(typing: CACurrentMediaTime() - self.term.lastTypedAt < 1)
+            let stillTyping = CACurrentMediaTime() - self.term.lastTypedAt < 1
+            self.refreshSuggestions(typing: stillTyping)
+            self.refreshGhost(typing: stillTyping)
         }
     }
 
@@ -324,8 +352,63 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
             guard let self, self.lookup == request else { return }
             self.lookup = nil
             guard !items.isEmpty, self.term.hasFocus else { return self.hideSuggestions() }
+            self.hideGhost()
             self.showSuggestions(items, for: request)
         }
+    }
+
+    private func refreshGhost(typing: Bool) {
+        guard Settings.shared.historySuggestions, term.hasFocus, !exited, !term.isRunningCommand,
+              suggesting == nil, typing, term.isCursorAtEndOfLine(),
+              let line = term.textBeforeCursor(),
+              let parsed = PromptLine.parse(line),
+              parsed.commandText.count >= 2 else { return hideGhost() }
+        let query = parsed.commandText
+        if query == ghostLookup { return placeGhost() }
+        ghostLookup = query
+        HistoryStore.ghostCompletion(for: query, paneHistoryID: historyID) { [weak self] suffix in
+            guard let self, self.ghostLookup == query else { return }
+            guard let suffix, !suffix.isEmpty, self.suggesting == nil,
+                  self.term.hasFocus, self.term.isCursorAtEndOfLine() else { return self.hideGhost() }
+            self.ghost.set(suffix)
+            self.placeGhost()
+        }
+    }
+
+    func hideGhost() {
+        ghostLookup = nil
+        if !ghost.text.isEmpty { ghost.set("") }
+    }
+
+    private func placeGhost() {
+        guard !ghost.text.isEmpty else { return }
+        guard let caret = term.visibleCaretFrame else { return hideGhost() }
+        let x = term.frame.minX + caret.minX
+        let maxW = max(0, term.frame.maxX - x)
+        guard maxW > term.cellWidth else { return hideGhost() }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        ghost.frame = NSRect(x: x, y: term.frame.minY + caret.minY, width: maxW, height: caret.height)
+        CATransaction.commit()
+    }
+
+    private func acceptGhost(wordOnly: Bool) {
+        let suffix = ghost.text
+        guard !suffix.isEmpty else { return }
+        let chunk: String
+        if wordOnly {
+            // Take leading spaces plus the next non-space token.
+            var end = suffix.startIndex
+            while end < suffix.endIndex && suffix[end].isWhitespace { end = suffix.index(after: end) }
+            while end < suffix.endIndex && !suffix[end].isWhitespace { end = suffix.index(after: end) }
+            chunk = String(suffix[..<end])
+            term.lastTypedAt = CACurrentMediaTime()
+        } else {
+            chunk = suffix
+            hideGhost()
+            term.lastTypedAt = 0
+        }
+        guard !chunk.isEmpty else { return }
+        term.send(txt: chunk)
     }
 
     private func showSuggestions(_ items: [SuggestionItem], for request: SuggestionRequest) {

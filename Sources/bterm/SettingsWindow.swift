@@ -409,6 +409,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                     control: toggle(\.restoreMarker))
         card.addRow(title: "Smart suggestions", detail: "Suggest files, git branches, scripts, SSH hosts, PIDs and flags as you type. Tab completes.",
                     control: toggle(\.pathSuggestions))
+        card.addRow(title: "History ghost text", detail: "Show matching past commands inline after the cursor. → accepts, ⌥→ accepts one word.",
+                    control: toggle(\.historySuggestions))
         card.addRow(title: "Option as Meta", detail: "Send Esc-prefixed keys; turn off to type ⌥ characters.",
                     control: toggle(\.optionAsMeta))
         card.addRow(title: "Confirm multi-line paste", detail: "A shell that can't take a paste as one piece would run each line.",

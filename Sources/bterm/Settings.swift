@@ -133,8 +133,10 @@ final class Settings {
     /// Write "Restored session · <date>" between restored scrollback and the new prompt.
     var restoreMarker: Bool { get { bool("restoreMarker", true) } set { set("restoreMarker", newValue) } }
 
-    /// Suggest files and folders under the cursor while a path is typed at the prompt.
+    /// Suggest files, git branches, scripts, flags and more while typing at the prompt.
     var pathSuggestions: Bool { get { bool("pathSuggestions", true) } set { set("pathSuggestions", newValue) } }
+    /// Inline ghost history completions as you type at the prompt (→ accepts).
+    var historySuggestions: Bool { get { bool("historySuggestions", true) } set { set("historySuggestions", newValue) } }
 
     /// Lines kept above the screen to scroll back through.
     var scrollback: Int {
@@ -242,9 +244,9 @@ final class Settings {
     /// Every preference `resetAll` clears.
     static let allKeys = ["theme", "fontSize", "fontName", "cursor", "glass", "dimLevel", "smoothScroll", "cursorGlide",
                           "optionAsMeta", "gpu", "restoreSession", "rerunCommands", "restoreMarker", "pathSuggestions",
-                          "notifyCommands", "notifyAfter", "notifyBell", "warnOnPaste", "scrollback", "padding", "audibleBell",
-                          "copyOnSelect", "middleClickPaste", "showStatusBar", "profiles", "customThemes", "followSystem",
-                          "lightTheme", "darkTheme", "shortcuts"]
+                          "historySuggestions", "notifyCommands", "notifyAfter", "notifyBell", "warnOnPaste", "scrollback",
+                          "padding", "audibleBell", "copyOnSelect", "middleClickPaste", "showStatusBar", "profiles",
+                          "customThemes", "followSystem", "lightTheme", "darkTheme", "shortcuts"]
 
     func resetAll() {
         for k in Settings.allKeys { d.removeObject(forKey: k) }

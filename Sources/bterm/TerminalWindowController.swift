@@ -99,6 +99,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     private(set) var tabs: [TermTab] = []
     private var current: TermTab?
     private var palette: CommandPalette?
+    private var historyPicker: HistoryPickerView?
     private var toast: ToastView?
     private var hud: ToastView?
     private var timer: Timer?
@@ -965,6 +966,31 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
 
     @objc func showPalette(_ sender: Any?) { openPalette(query: "") }
 
+    @objc func showHistoryPicker(_ sender: Any?) {
+        if let historyPicker, !historyPicker.closing {
+            historyPicker.dismiss()
+            return
+        }
+        if let palette, !palette.closing { palette.dismiss(ran: false) }
+        guard let pane = focusedPane else { return }
+        HistoryStore.load(paneHistoryID: pane.historyID) { [weak self, weak pane] entries in
+            guard let self, let pane, self.focusedPane === pane else { return }
+            let picker = HistoryPickerView(entries: entries, theme: Settings.shared.theme)
+            picker.onClose = { [weak self] in
+                self?.historyPicker = nil
+                self?.focus(self?.focusedPane)
+            }
+            picker.onPick = { [weak pane] cmd, run in
+                guard let pane else { return }
+                pane.hideSuggestions()
+                pane.hideGhost()
+                pane.term.send(txt: run ? cmd + "\r" : cmd)
+            }
+            self.historyPicker = picker
+            picker.present(in: self.root)
+        }
+    }
+
     private func openPalette(query: String) {
         if let palette, !palette.closing {
             palette.dismiss(ran: false)
@@ -1010,6 +1036,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
             Command(title: "Next Pane", group: "Navigate", symbol: "square.on.square", shortcut: Shortcut.nextPane.label) { [weak self] in self?.movePaneFocus(1) },
             Command(title: "Clear Buffer", group: "Terminal", symbol: "eraser", shortcut: Shortcut.clearBuffer.label) { [weak self] in self?.focusedPane?.term.clearBuffer() },
             Command(title: "Find", group: "Terminal", symbol: "text.magnifyingglass", shortcut: Shortcut.find.label) { [weak self] in self?.find() },
+            Command(title: "Search Command History…", group: "Terminal", symbol: "clock.arrow.circlepath", shortcut: Shortcut.searchHistory.label) { [weak self] in self?.showHistoryPicker(nil) },
             Command(title: "Previous Prompt", group: "Terminal", symbol: "arrow.up", shortcut: Shortcut.previousPrompt.label) { [weak self] in self?.jumpToPrompt(forward: false) },
             Command(title: "Next Prompt", group: "Terminal", symbol: "arrow.down", shortcut: Shortcut.nextPrompt.label) { [weak self] in self?.jumpToPrompt(forward: true) },
             Command(title: "Select Command Output", group: "Terminal", symbol: "text.cursor", shortcut: Shortcut.selectCommandOutput.label) { [weak self] in self?.selectCommandOutput(nil) },
@@ -1045,6 +1072,8 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
                                 checked: s.cursor == c) { Settings.shared.cursor = c })
         }
         let toggles: [(String, String, ReferenceWritableKeyPath<Settings, Bool>)] = [
+            ("Smart Suggestions", "sparkles", \.pathSuggestions),
+            ("History Ghost Suggestions", "clock.arrow.circlepath", \.historySuggestions),
             ("Glass Background", "drop", \.glass),
             ("Smooth Scrolling", "arrow.up.and.down.text.horizontal", \.smoothScroll),
             ("Cursor Glide", "cursorarrow.motionlines", \.cursorGlide),

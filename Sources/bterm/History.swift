@@ -9,6 +9,9 @@ enum PaneHistory {
     private static var directory: URL { Session.directory.appendingPathComponent("history", isDirectory: true) }
     private static var zshDirectory: URL { Session.directory.appendingPathComponent("zsh", isDirectory: true) }
 
+    /// The history file belonging to pane `id`.
+    static func fileURL(for id: String) -> URL { directory.appendingPathComponent(id) }
+
     /// What to add to the environment of `shell` (a name such as "zsh") for the pane `id`.
     static func environment(id: String, shell: String, base: [String: String]) -> [String: String] {
         guard shell == "zsh" || shell == "bash", prepared else { return [:] }

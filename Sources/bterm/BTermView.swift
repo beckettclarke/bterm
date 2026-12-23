@@ -139,6 +139,22 @@ final class BTermView: LocalProcessTerminalView {
         return out
     }
 
+    /// True when there is no visible text after the cursor on the current row (and the next row
+    /// isn't a wrapped continuation). Also prevents ghost text from overlapping zsh-autosuggestions.
+    func isCursorAtEndOfLine() -> Bool {
+        let t = terminal!
+        guard !t.isCurrentBufferAlternate, !canScroll || scrollPosition >= 1 else { return false }
+        let row = max(0, bufferRowCount - t.rows) + t.getCursorLocation().y
+        guard let line = t.bufferLine(atRow: row) else { return false }
+        if let next = t.bufferLine(atRow: row + 1), next.isWrapped { return false }
+        let cursorX = t.getCursorLocation().x
+        for col in cursorX..<t.cols {
+            let ch = t.getCharacter(for: line[col])
+            if ch != "\0" && ch != " " { return false }
+        }
+        return true
+    }
+
     // MARK: smooth scrolling
 
     override func scrolled(source terminal: Terminal, yDisp: Int) {

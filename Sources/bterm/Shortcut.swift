@@ -4,7 +4,7 @@ import AppKit
 enum Shortcut: String, CaseIterable {
     case newTab, newWindow, closePane, closeWindow, splitRight, splitDown
     case nextTab, previousTab, nextPane, previousPane
-    case clearBuffer, palette, find, zoomPane, reopenTab
+    case clearBuffer, palette, find, searchHistory, zoomPane, reopenTab
     case previousPrompt, nextPrompt, selectCommandOutput
     case movePaneToNewTab, movePaneToNewWindow
     case resizePaneLeft, resizePaneRight, resizePaneUp, resizePaneDown
@@ -30,6 +30,7 @@ enum Shortcut: String, CaseIterable {
         case .clearBuffer: return "Clear Buffer"
         case .palette: return "Command Palette"
         case .find: return "Find"
+        case .searchHistory: return "Search History"
         case .zoomPane: return "Zoom Pane"
         case .reopenTab: return "Reopen Closed Tab"
         case .previousPrompt: return "Previous Prompt"
@@ -54,7 +55,7 @@ enum Shortcut: String, CaseIterable {
         case .splitRight, .splitDown, .zoomPane, .nextPane, .previousPane, .movePaneToNewTab, .movePaneToNewWindow,
              .resizePaneLeft, .resizePaneRight, .resizePaneUp, .resizePaneDown: return "Panes"
         case .nextTab, .previousTab: return "Tabs"
-        case .clearBuffer, .palette, .find, .previousPrompt, .nextPrompt, .selectCommandOutput: return "Terminal"
+        case .clearBuffer, .palette, .find, .searchHistory, .previousPrompt, .nextPrompt, .selectCommandOutput: return "Terminal"
         case .biggerFont, .smallerFont, .resetFont: return "View"
         }
     }
@@ -77,6 +78,7 @@ enum Shortcut: String, CaseIterable {
         case .clearBuffer: return Key(key: "k", mods: C)
         case .palette: return Key(key: "p", mods: C)
         case .find: return Key(key: "f", mods: C)
+        case .searchHistory: return Key(key: "r", mods: CS)
         case .zoomPane: return Key(key: "\r", mods: CS)
         case .reopenTab: return Key(key: "t", mods: CS)
         case .previousPrompt: return Key(key: "\u{f700}", mods: CS)   // ↑
