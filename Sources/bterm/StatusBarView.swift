@@ -144,7 +144,7 @@ final class SegmentView: NSView {
         guard let s else { return }
         let changed = segment?.text != s.text && segment != nil
         segment = s
-        if changed, let l = label.layer {
+        if changed, Motion.enabled, let l = label.layer {
             let t = CATransition()
             t.type = .fade
             t.duration = 0.25
