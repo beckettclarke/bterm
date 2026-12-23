@@ -32,10 +32,10 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     private var thumbHide: DispatchWorkItem?
     private var theme = Settings.shared.theme
     private var appliedCursor: CursorShape?
-    private let suggestions = PathSuggestionView()
+    private let suggestions = SuggestionView()
     /// What the visible suggestions complete; nil while they're hidden.
-    private var suggesting: PathCompletion.Request?
-    private var lookup: PathCompletion.Request?
+    private var suggesting: SuggestionRequest?
+    private var lookup: SuggestionRequest?
     private var refreshPending = false
 
     private var inset: NSEdgeInsets { Settings.shared.padding.inset }
@@ -315,25 +315,23 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         guard Settings.shared.pathSuggestions, term.hasFocus, !exited, !term.isRunningCommand,
               typing || suggesting != nil,
               let line = term.textBeforeCursor(),
-              let request = PathCompletion.request(for: line, cwd: directory) else { return hideSuggestions() }
+              let request = SuggestionEngine.request(for: line, cwd: directory) else { return hideSuggestions() }
         if request == suggesting { return placeSuggestions() }
         // Only typing opens or changes the list; anything else that changed the line closes it.
         guard typing else { return hideSuggestions() }
         lookup = request
-        PathCompletion.entries(for: request) { [weak self] entries in
+        SuggestionEngine.items(for: request) { [weak self] items in
             guard let self, self.lookup == request else { return }
             self.lookup = nil
-            // Nothing to add once the only match is already typed in full.
-            let done = entries.count == 1 && !entries[0].isDirectory && entries[0].name == request.partial
-            guard !entries.isEmpty, !done, self.term.hasFocus else { return self.hideSuggestions() }
-            self.showSuggestions(entries, for: request)
+            guard !items.isEmpty, self.term.hasFocus else { return self.hideSuggestions() }
+            self.showSuggestions(items, for: request)
         }
     }
 
-    private func showSuggestions(_ entries: [PathEntry], for request: PathCompletion.Request) {
+    private func showSuggestions(_ items: [SuggestionItem], for request: SuggestionRequest) {
         let appearing = suggesting == nil
         suggesting = request
-        suggestions.show(entries, in: request.directory, partialLength: (request.partial as NSString).length)
+        suggestions.show(items, scopeKey: request.scopeKey)
         placeSuggestions()
         guard appearing else { return }
         suggestions.isHidden = false
@@ -363,7 +361,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         let size = suggestions.preferredSize
         let typedCols = CGFloat(request.typed.count)
         let textX = term.frame.minX + caret.minX - typedCols * term.cellWidth
-        let x = min(max(4, textX - PathSuggestionView.nameInset), bounds.width - size.width - 4)
+        let x = min(max(4, textX - SuggestionView.nameInset), bounds.width - size.width - 4)
         let below = term.frame.minY + caret.minY - 4 - size.height
         let y = below >= 4 ? below : term.frame.minY + caret.maxY + 4
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -375,10 +373,16 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
     private func acceptSuggestion(_ index: Int?) {
         guard let request = suggesting else { return }
         let i = index ?? suggestions.selected
-        guard suggestions.entries.indices.contains(i) else { return }
-        let keys = PathCompletion.keystrokes(for: suggestions.entries[i], request: request)
-        // Counts as typing, so a folder's contents are suggested next.
-        term.lastTypedAt = CACurrentMediaTime()
+        guard suggestions.items.indices.contains(i) else { return }
+        let item = suggestions.items[i]
+        let keys = SuggestionEngine.keystrokes(for: item, request: request)
+        if item.keepOpenAfterAccept {
+            // Counts as typing, so a folder's contents are suggested next.
+            term.lastTypedAt = CACurrentMediaTime()
+        } else {
+            hideSuggestions()
+            term.lastTypedAt = 0
+        }
         term.send(txt: keys)
         if index != nil { window?.makeFirstResponder(term) }
     }
