@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0
+
+- Smarter inline suggestions as you type: fuzzy file matching, git branches and changed files, project tasks (npm, make, just, cargo and swift), frequent `cd` folders, SSH hosts, running processes, environment variables and CLI flags
+- Inline history completions appear as ghost text while you type (→ to accept, ⌥→ for the next word), plus a fuzzy history search picker with ⇧⌘R
+- Hold ⌘ and hover over file paths, hex colors or timestamps to preview them, and ⌘-click `file:line` paths to open them
+- Click status bar items to copy or interrupt the running command, jump to parent folders, switch git branches or open remotes, and see how long a command has been running
+- Ctrl-C now stops high-output commands like `yes` right away instead of lagging behind buffered output
+- Press Backspace in Settings → Shortcuts to clear a shortcut instead of resetting it to the default
+- Bash shell integration now reports command start and exit codes
+- Fixed keyboard pane resizing in nested splits, git branch flickering in the status bar, iTerm2 light theme imports, onboarding theme selection and other bugs
+
 ## 1.6.0
 
 - Each pane now has its own command history, so ↑ only shows what you typed in that pane, even after reopening bterm
