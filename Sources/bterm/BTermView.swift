@@ -1,15 +1,154 @@
 import AppKit
 import SwiftTerm
 
+/// Bridges `LocalProcess` off its 4 MB main-queue backlog onto a small bounded buffer.
+///
+/// SwiftTerm's default main-queue path queues up to 4 MB before pausing PTY reads, so a
+/// fast producer like `yes` builds a multi-second backlog that keeps scrolling long after
+/// Ctrl-C has already killed the process. Delivering through a private serial queue with
+/// a tight high-water mark pushes backpressure into the kernel PTY instead, where Ctrl-C
+/// flushes pending output immediately.
+private final class ProcessBridge: LocalProcessDelegate {
+    private static let highWaterBytes = 32 * 1024
+    private static let stepBytes = 8 * 1024
+    private static let timeBudgetNs: UInt64 = 6_000_000
+
+    weak var owner: BTermView?
+    let queue = DispatchQueue(label: "bterm.pty", qos: .userInitiated)
+
+    private let condition = NSCondition()
+    private var buffer: [UInt8] = []
+    private var readOffset = 0
+    private var drainScheduled = false
+    private var stopped = false
+    private var pendingExit: (exited: Bool, code: Int32?) = (false, nil)
+
+    init(owner: BTermView) {
+        self.owner = owner
+        buffer.reserveCapacity(Self.highWaterBytes + 4096)
+    }
+
+    func stop() {
+        condition.lock()
+        stopped = true
+        buffer.removeAll(keepingCapacity: false)
+        readOffset = 0
+        pendingExit = (false, nil)
+        condition.broadcast()
+        condition.unlock()
+    }
+
+    func dataReceived(slice: ArraySlice<UInt8>) {
+        condition.lock()
+        while !stopped && (buffer.count - readOffset) >= Self.highWaterBytes {
+            condition.wait()
+        }
+        guard !stopped else {
+            condition.unlock()
+            return
+        }
+        if readOffset > 0 && readOffset == buffer.count {
+            buffer.removeAll(keepingCapacity: true)
+            readOffset = 0
+        }
+        buffer.append(contentsOf: slice)
+        let schedule = !drainScheduled
+        if schedule { drainScheduled = true }
+        condition.unlock()
+        if schedule {
+            DispatchQueue.main.async { [weak self] in self?.drainOnMain() }
+        }
+    }
+
+    func processTerminated(_ source: LocalProcess, exitCode: Int32?) {
+        condition.lock()
+        guard !stopped else {
+            condition.unlock()
+            return
+        }
+        pendingExit = (true, exitCode)
+        let schedule = !drainScheduled
+        if schedule { drainScheduled = true }
+        condition.unlock()
+        if schedule {
+            DispatchQueue.main.async { [weak self] in self?.drainOnMain() }
+        }
+    }
+
+    func getWindowSize() -> winsize {
+        if Thread.isMainThread { return owner?.getWindowSize() ?? winsize() }
+        return DispatchQueue.main.sync { owner?.getWindowSize() ?? winsize() }
+    }
+
+    private func drainOnMain() {
+        let start = DispatchTime.now().uptimeNanoseconds
+        while true {
+            var chunk: [UInt8]?
+            var exitToDeliver: (Bool, Int32?) = (false, nil)
+
+            condition.lock()
+            if stopped {
+                drainScheduled = false
+                condition.unlock()
+                return
+            }
+            let available = buffer.count - readOffset
+            if available > 0 {
+                let take = min(available, Self.stepBytes)
+                chunk = Array(buffer[readOffset..<(readOffset + take)])
+                readOffset += take
+                if readOffset == buffer.count {
+                    buffer.removeAll(keepingCapacity: true)
+                    readOffset = 0
+                } else if readOffset >= Self.highWaterBytes {
+                    buffer.removeFirst(readOffset)
+                    readOffset = 0
+                }
+                if (buffer.count - readOffset) < Self.highWaterBytes {
+                    condition.signal()
+                }
+            } else {
+                drainScheduled = false
+                if pendingExit.exited {
+                    exitToDeliver = pendingExit
+                    pendingExit = (false, nil)
+                }
+                condition.unlock()
+                if exitToDeliver.0 {
+                    owner?.handleProcessTerminated(exitCode: exitToDeliver.1)
+                }
+                return
+            }
+            condition.unlock()
+
+            if let chunk {
+                owner?.handleDataReceived(slice: chunk[...])
+            }
+
+            if DispatchTime.now().uptimeNanoseconds - start >= Self.timeBudgetNs {
+                DispatchQueue.main.async { [weak self] in self?.drainOnMain() }
+                return
+            }
+        }
+    }
+}
+
 /// SwiftTerm's AppKit terminal with bterm's motion layer on top:
 /// smooth line scrolling, a gliding caret, file drops and activity hooks.
-final class BTermView: LocalProcessTerminalView {
+final class BTermView: TerminalView, TerminalViewDelegate {
+    private(set) var process: LocalProcess!
+    private var bridge: ProcessBridge!
+
     var onFocus: ((BTermView) -> Void)?
     var onActivity: ((BTermView) -> Void)?
     var onBell: ((BTermView) -> Void)?
     var onDropHighlight: ((Bool) -> Void)?
     var onScroll: ((BTermView) -> Void)?
     var onBlur: ((BTermView) -> Void)?
+    var onSizeChanged: ((Int, Int) -> Void)?
+    var onTitleChange: ((String) -> Void)?
+    var onDirectoryChange: ((String?) -> Void)?
+    var onProcessTerminated: ((Int32?) -> Void)?
     /// A full-screen program took over the screen.
     var onEnterAlternateScreen: (() -> Void)?
     /// The right-click menu; the window controller builds it.
@@ -25,6 +164,9 @@ final class BTermView: LocalProcessTerminalView {
     var lastTypedAt: CFTimeInterval = 0
     private var wasAlternate = false
     private var mouseDownPoint: NSPoint?
+    private var inFeed = false
+    private var didScrollInFeed = false
+    private var didLinefeedInFeed = false
 
     var smoothScroll = true
     var cursorGlide = true
@@ -40,6 +182,9 @@ final class BTermView: LocalProcessTerminalView {
         options.scrollback = Settings.shared.scrollback
         options.cursorStyle = Settings.shared.cursor.style
         super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 500), font: font, options: options)
+        terminalDelegate = self
+        bridge = ProcessBridge(owner: self)
+        process = LocalProcess(delegate: bridge, dispatchQueue: bridge.queue)
         registerForDraggedTypes([.fileURL, .string])
         linkHighlightMode = .hoverWithModifier
         // The pane draws its own minimal scroll indicator; drop the AppKit scroller and its reserved gutter.
@@ -49,7 +194,31 @@ final class BTermView: LocalProcessTerminalView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     deinit {
+        bridge?.stop()
         if let caretObserver { NotificationCenter.default.removeObserver(caretObserver) }
+    }
+
+    func startProcess(executable: String = "/bin/bash", args: [String] = [],
+                      environment: [String]? = nil, execName: String? = nil,
+                      currentDirectory: String? = nil) {
+        process.startProcess(executable: executable, args: args, environment: environment,
+                             execName: execName, currentDirectory: currentDirectory)
+    }
+
+    func terminate() {
+        bridge.stop()
+        process.terminate()
+    }
+
+    func getWindowSize() -> winsize {
+        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+        let optimal = getOptimalFrameSize()
+        return winsize(
+            ws_row: UInt16(clamping: terminal.rows),
+            ws_col: UInt16(clamping: terminal.cols),
+            ws_xpixel: UInt16(clamping: Int(optimal.width * scale)),
+            ws_ypixel: UInt16(clamping: Int(optimal.height * scale))
+        )
     }
 
     // MARK: appearance
@@ -216,6 +385,16 @@ final class BTermView: LocalProcessTerminalView {
     // MARK: smooth scrolling
 
     override func scrolled(source terminal: Terminal, yDisp: Int) {
+        if inFeed {
+            didScrollInFeed = true
+            if smoothScroll, !isUsingMetalRenderer, !terminal.isCurrentBufferAlternate, pendingScrollLines < 4 {
+                let b = terminal.buffer
+                if b.scrollTop == 0, b.scrollBottom == terminal.rows - 1, !canScroll || scrollPosition >= 1 {
+                    pendingScrollLines += 1
+                }
+            }
+            return
+        }
         super.scrolled(source: terminal, yDisp: yDisp)
         guard smoothScroll, !isUsingMetalRenderer, !terminal.isCurrentBufferAlternate else { return }
         let b = terminal.buffer
@@ -224,9 +403,53 @@ final class BTermView: LocalProcessTerminalView {
         pendingScrollLines += 1
     }
 
-    override func scrolled(source: TerminalView, position: Double) {
-        super.scrolled(source: source, position: position)
+    override func linefeed(source: Terminal) {
+        if inFeed {
+            didLinefeedInFeed = true
+            return
+        }
+        super.linefeed(source: source)
+    }
+
+    // MARK: TerminalViewDelegate
+
+    func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
+        guard process.running else { return }
+        var size = getWindowSize()
+        _ = PseudoTerminalHelpers.setWinSize(masterPtyDescriptor: process.childfd, windowSize: &size)
+        onSizeChanged?(newCols, newRows)
+    }
+
+    func setTerminalTitle(source: TerminalView, title: String) {
+        onTitleChange?(title)
+    }
+
+    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {
+        onDirectoryChange?(directory)
+    }
+
+    func send(source: TerminalView, data: ArraySlice<UInt8>) {
+        process.send(data: data)
+    }
+
+    func scrolled(source: TerminalView, position: Double) {
         onScroll?(self)
+    }
+
+    func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
+
+    func bell(source: TerminalView) {}
+
+    func clipboardCopy(source: TerminalView, content: Data) {
+        if let str = String(bytes: content, encoding: .utf8) {
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.writeObjects([str as NSString])
+        }
+    }
+
+    func clipboardRead(source: TerminalView) -> Data? {
+        NSPasteboard.general.string(forType: .string)?.data(using: .utf8)
     }
 
     override func viewWillDraw() {
@@ -295,7 +518,8 @@ final class BTermView: LocalProcessTerminalView {
     private static let mark: [UInt8] = [0x1b, 0x5d, 0x31, 0x33, 0x33, 0x3b]   // ESC ] 1 3 3 ;
 
     private func scanMarks(_ slice: ArraySlice<UInt8>) {
-        var data = oscTail + Array(slice)
+        if oscTail.isEmpty && !slice.contains(0x1b) { return }
+        let data = oscTail.isEmpty ? Array(slice) : oscTail + slice
         var i = 0
         while let found = BTermView.find(BTermView.mark, in: data, from: i) {
             let body = found + BTermView.mark.count
@@ -318,7 +542,12 @@ final class BTermView: LocalProcessTerminalView {
             }
             i = data[end] == 0x1b ? min(end + 2, data.endIndex) : end + 1
         }
-        oscTail = Array(data.suffix(BTermView.mark.count - 1))
+        let tailStart = max(i, data.count - (BTermView.mark.count - 1))
+        if tailStart < data.count, let esc = data[tailStart...].firstIndex(of: 0x1b) {
+            oscTail = Array(data[esc...])
+        } else {
+            oscTail.removeAll(keepingCapacity: true)
+        }
     }
 
     private static func find(_ needle: [UInt8], in data: [UInt8], from: Int) -> Int? {
@@ -418,9 +647,19 @@ final class BTermView: LocalProcessTerminalView {
         didSet { if hasFocus { onFocus?(self) } else { onBlur?(self) } }
     }
 
-    override func dataReceived(slice: ArraySlice<UInt8>) {
+    fileprivate func handleDataReceived(slice: ArraySlice<UInt8>) {
         scanMarks(slice)
-        super.dataReceived(slice: slice)
+        inFeed = true
+        didScrollInFeed = false
+        didLinefeedInFeed = false
+        feed(byteArray: slice)
+        inFeed = false
+        if didLinefeedInFeed {
+            super.linefeed(source: terminal)
+        }
+        if didScrollInFeed {
+            super.scrolled(source: terminal, yDisp: terminal.buffer.yDisp)
+        }
         Session.outputArrived()
         let alternate = terminal.isCurrentBufferAlternate
         if alternate != wasAlternate {
@@ -428,6 +667,10 @@ final class BTermView: LocalProcessTerminalView {
             if alternate { onEnterAlternateScreen?() }
         }
         onActivity?(self)
+    }
+
+    fileprivate func handleProcessTerminated(exitCode: Int32?) {
+        onProcessTerminated?(exitCode)
     }
 
     override func bell(source: Terminal) {

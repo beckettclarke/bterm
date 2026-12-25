@@ -8,7 +8,7 @@ class PassthroughView: NSView {
 }
 
 /// One shell session: a padded terminal plus focus, bell and drop overlays.
-final class PaneView: NSView, LocalProcessTerminalViewDelegate {
+final class PaneView: NSView {
     let term: BTermView
     var onExit: ((PaneView) -> Void)?
     var onFocus: ((PaneView) -> Void)?
@@ -72,7 +72,22 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         addSubview(suggestions)
         addSubview(hoverPreview)
         PaneView.installKeyMonitor()
-        term.processDelegate = self
+        term.onSizeChanged = { [weak self] cols, rows in
+            guard let self else { return }
+            self.onResize?(self, cols, rows)
+        }
+        term.onTitleChange = { [weak self] title in
+            guard let self else { return }
+            self.oscTitle = title
+            self.onChange?(self)
+        }
+        term.onDirectoryChange = { [weak self] _ in
+            guard let self else { return }
+            self.onChange?(self)
+        }
+        term.onProcessTerminated = { [weak self] exitCode in
+            self?.processTerminated(exitCode: exitCode)
+        }
         term.onFocus = { [weak self] _ in self.map { $0.onFocus?($0) } }
         term.onActivity = { [weak self] _ in
             guard let self else { return }
@@ -255,8 +270,8 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
 
     /// Thin overlay scroll indicator: visible while browsing history, fades out at the bottom.
     private func updateThumb() {
-        placeThumb()
         let inHistory = term.canScroll && term.scrollPosition < 1
+        if inHistory || (thumb.layer?.opacity ?? 0) > 0 { placeThumb() }
         thumbHide?.cancel()
         if inHistory {
             if (thumb.layer?.opacity ?? 0) < 1 { fade(thumb.layer, to: 1, duration: 0.15) }
@@ -669,22 +684,7 @@ final class PaneView: NSView, LocalProcessTerminalViewDelegate {
         term.terminate()
     }
 
-    // MARK: LocalProcessTerminalViewDelegate
-
-    func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {
-        onResize?(self, newCols, newRows)
-    }
-
-    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
-        oscTitle = title
-        onChange?(self)
-    }
-
-    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {
-        onChange?(self)
-    }
-
-    func processTerminated(source: TerminalView, exitCode: Int32?) {
+    private func processTerminated(exitCode: Int32?) {
         guard !exited else { return }
         exited = true
         exitStatus = exitCode
