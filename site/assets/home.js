@@ -70,7 +70,7 @@ function initThemes() {
   setTheme(themeNow(), { keep: false });
 }
 
-/* ===[ Suggestions, shared by the demo and the list below it ]= */
+/* ===[ Suggestions, shared by the hero and the demo ]========= */
 
 const BRANCHES = [['hover-previews', '3 days ago'], ['main', '3 days ago'], ['theme-import', '3 days ago']];
 const TAGS = [['v1.7.0', '3 days ago'], ['v1.6.0', '5 days ago'], ['v1.5.0', '2 weeks ago'], ['v1.4.2', '3 weeks ago']];
@@ -160,13 +160,13 @@ function suggest(line, branch) {
   return { items, typed: part };
 }
 
-function rows(items, sel) {
+function rows(items, sel, key = '⇥') {
   return items.map((x, i) => {
     const hit = new Set(x.m?.idx || []);
     const name = [...x.title].map((c, j) => (hit.has(j) ? `<b>${esc(c)}</b>` : esc(c))).join('');
-    const mark = x.badge ? `<span class="badge ${x.color}">${x.badge}</span>` : icon(x.ic, x.color);
+    const mark = x.badge ? `<span class="badge ${x.color}">${x.badge}</span>` : x.ic ? icon(x.ic, x.color) : '';
     return `<div class="row${i === sel ? ' sel' : ''}" data-i="${i}">${mark}<span class="nm">${name}${x.slash ? '<s>/</s>' : ''}</span>${
-      x.detail ? `<span class="dt">${esc(x.detail)}</span>` : ''}${i === sel ? `<kbd${x.detail ? '' : ' class="r"'}>⇥</kbd>` : ''}</div>`;
+      x.detail ? `<span class="dt">${esc(x.detail)}</span>` : ''}${i === sel && key ? `<kbd${x.detail ? '' : ' class="r"'}>${key}</kbd>` : ''}</div>`;
   }).join('');
 }
 
@@ -363,42 +363,100 @@ function initTerminal() {
   draw();
   document.fonts?.ready.then(() => draw());
   new ResizeObserver(() => draw()).observe(term);
-  play();
+  new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); if (live()) play(); } }, { threshold: 0.5 }).observe(term);
 }
 
-/* ===[ Hero: headline ghost text and the divider ]============= */
+/* ===[ Hero: a chip for each feature ]========================= */
 
 function initHero() {
-  const h1 = $('h1');
-  const take = () => h1.classList.add('done');
-  $('.h-key').addEventListener('click', take);
-  addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight' && !e.metaKey && !e.altKey && !e.target.closest?.('input, button, a, [role="separator"], dialog')) take();
-  });
-
-  const hero = $('.hero'), bar = $('.divider'), term = $('#term'), read = $('.readout', term);
-  const probe = Object.assign(document.createElement('span'), { textContent: '0'.repeat(50) });
-  probe.style.cssText = 'position:absolute;visibility:hidden';
-  term.append(probe);
-  let t;
-  const move = (pct) => {
-    const v = Math.max(30, Math.min(65, pct));
-    hero.style.setProperty('--split', `${v}%`);
-    bar.setAttribute('aria-valuenow', Math.round(v));
-    const cols = Math.floor((term.clientWidth - 48) / (probe.getBoundingClientRect().width / 50)), n = Math.floor((term.clientHeight - 44) / 24);
-    read.textContent = `${cols} × ${n}`;
-    read.classList.add('on');
-    clearTimeout(t);
-    t = setTimeout(() => read.classList.remove('on'), 700);
+  const hero = $('.hero'), line = $('.b-line'), ghost = $('.b-ghost'), big = $('.big'), show = $('#hshow'), chips = $$('.feats button');
+  const list = (items, key) => `<div class="pop${key === '' ? ' ui' : ''}">${rows(items, 0, key)}</div>`;
+  const sugg = (cmd, items, typed, note, key) => ({ line: cmd, note, html: () => list(items().slice(0, 5).map((x) => ({ ...x, m: match(typed, x.title) })), key) });
+  const plain = (cmd, items, note, o = {}) => ({ line: cmd, note, html: () => list(items, ''), ...o });
+  const out = (cmd, html, note, o = {}) => ({ line: cmd, note, html: () => `<div class="card out">${html}</div>`, ...o });
+  const SW = { vercel: '#0a0a0a;--sa:#ededed', github: '#0d1117;--sa:#f78166', supabase: '#171717;--sa:#3ecf8e', 'vercel-light': '#fff;--sa:#171717', 'github-light': '#fff;--sa:#fd8c73' };
+  const P = '<span class="c4">bterm</span> <span class="c2">❯</span> ';
+  const FEATS = {
+    branches: sugg('git switch ', () => DATA.branch(), '', 'Branches and tags, newest first.'),
+    changed: sugg('git add ', DATA.changed, '', 'Files you changed, with their status.'),
+    folders: sugg('cd ', DATA.folders, '', 'The folders you use most come first.'),
+    scripts: sugg('npm run ', DATA.scripts, '', 'Works for make, just, cargo and swift too.'),
+    hosts: sugg('ssh ', DATA.hosts, '', 'Hosts from your SSH config.'),
+    procs: sugg('kill ', DATA.procs, '', 'Pick a process by name and get its pid.'),
+    flags: sugg('git commit --', DATA.flags, '--', 'Each flag says what it does.'),
+    env: sugg('echo $', DATA.env, '$', 'Environment variables, with their values.'),
+    history: { ...sugg('./bu', () => ['./build.sh', 'swift build', './build.sh --install', 'open build/bterm.app', './build.sh --universal'].map((t) => it(t, null, 'clock', 'd')), 'bu', 'Past commands fill in grey. → accepts, and ⇧⌘R searches them all.', '↩'), ghost: 'ild.sh' },
+    palette: plain('⌘P', [it('New Tab', '⌘T'), it('Open Settings…', '⌘,'), it('Reopen Closed Tab', '⇧⌘T'), it('Split Right', '⌘D'), it('New Window', '⌘N')], 'Search commands, themes and fonts.'),
+    splits: { line: '⌘D', note: '⇧⌘D splits down, and ⇧⌘↩ zooms one pane.', html: () => `<div class="card panes"><div>${P}npm run dev<br><span class="d">ready on :5173</span></div><div>${P}</div></div>` },
+    previews: out('Theme.swift:97', '<div class="cl"><span class="d">96</span></div><div class="cl t"><span class="d">97</span>  <span class="c5">static let</span> vercel = Theme(</div><div class="cl"><span class="d">98</span>      id: <span class="c2">"vercel"</span>,</div><div class="cl"><span class="d">99</span>      bg: <span class="c5">0x0a0a0a</span>,</div>', 'Hold ⌘ over a path, colour or timestamp. ⌘-click opens the file.', { link: true }),
+    notify: { line: './build.sh', note: 'For commands of 5 seconds or more in a pane you’re not looking at.', html: () => '<div class="note"><img src="assets/img/icon-512.png" alt="" width="56" height="56"><span><b>bterm</b><span>build.sh finished · 42s</span></span><time>now</time></div>' },
+    status: plain('swift build', [it('swift build', 'what’s running', 'play', 'c2'), it('~/Developer/bterm', 'click to go up', 'folder', 'c4'), it('main*', 'click to switch', 'branch', 'c5'), it('12s', 'time so far', 'clock', 'd')], 'All of this sits along the bottom of the window.'),
+    restore: plain('open -a bterm', ['Windows', 'Tabs', 'Splits', 'Folders', 'Scrollback'].map((t) => it(t, 'restored', 'check', 'c2')), 'Even after a force quit.'),
+    themes: { line: '⌘P theme', note: 'Pick one to try it on this page. You can import iTerm2 schemes too.', html: () => `<div class="pop ui">${Object.entries(THEMES).map(([id, n]) => `<button type="button" class="row" data-set-theme="${id}" aria-pressed="${id === themeNow()}"><span class="swatch" style="--sw:${SW[id]}"></span><span class="nm">${n}</span></button>`).join('')}</div>` },
+    paste: { line: '⌘V', note: 'It asks when each line would run as a command.', html: () => '<div class="card ask"><b>Paste 4 lines?</b><span>This shell would run each line as a command.</span><div aria-hidden="true"><span>Cancel</span><span>Paste</span></div></div>' },
+    size: out('du -s --si bterm.app', '7.5M    bterm.app', 'It’s a native AppKit app with no Electron. The download is 6.3 MB.'),
+    notarized: out('spctl -a -vv bterm.app', 'bterm.app: <span class="c2">accepted</span>\nsource=Notarized Developer ID', 'Apple checks each release for malware before you get it.'),
   };
-  bar.addEventListener('pointerdown', (e) => { bar.setPointerCapture(e.pointerId); bar.classList.add('drag'); e.preventDefault(); });
-  bar.addEventListener('pointermove', (e) => { if (bar.classList.contains('drag')) move((e.clientX / hero.clientWidth) * 100); });
-  ['pointerup', 'pointercancel'].forEach((n) => bar.addEventListener(n, () => bar.classList.remove('drag')));
-  bar.addEventListener('dblclick', () => move(46));
-  bar.addEventListener('keydown', (e) => {
-    const d = { ArrowLeft: -2, ArrowRight: 2 }[e.key];
-    if (d) { e.preventDefault(); move(+bar.getAttribute('aria-valuenow') + d); }
+  const ids = chips.map((b) => b.dataset.feat);
+  let run = 0, at = 0;
+
+  async function pick(i, { focus = false, slow = false } = {}) {
+    const me = ++run, f = FEATS[ids[i]];
+    at = i;
+    chips.forEach((b, j) => { b.setAttribute('aria-selected', String(i === j)); b.tabIndex = i === j ? 0 : -1; });
+    // Keep the chip in view on phones, where the row scrolls, without moving the page
+    const row = chips[i].parentElement;
+    if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: chips[i].offsetLeft - row.offsetLeft - 40, behavior: reduced ? 'auto' : 'smooth' });
+    if (focus) chips[i].focus({ preventScroll: true });
+    show.setAttribute('aria-labelledby', chips[i].id);
+    big.style.setProperty('--n', Math.max(11, f.line.length + (f.ghost || '').length + 1));
+    line.classList.toggle('link', !!f.link);
+    ghost.textContent = '';
+    const fill = () => {
+      ghost.textContent = f.ghost || '';
+      show.innerHTML = `${f.html()}<p>${f.note}</p>`;
+      if (!reduced) show.firstElementChild.animate([{ transform: 'translateY(-6px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: EASE });
+    };
+    if (reduced || !slow) { line.textContent = f.line; fill(); return; }
+    show.firstElementChild?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' });
+    line.textContent = '';
+    for (const c of f.line) { await sleep(38); if (me !== run) return; line.textContent += c; }
+    await sleep(120);
+    if (me === run) fill();
+  }
+
+  // Goes through every feature once, then rests on the first. Any click or key stops it,
+  // and it waits while you're pointing at the hero or have scrolled past it.
+  let auto = !reduced, hover = false, seen = true;
+  const stop = () => { auto = false; };
+  hero.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover = true; });
+  hero.addEventListener('pointerleave', () => { hover = false; });
+  hero.addEventListener('focusin', stop);
+  hero.addEventListener('pointerdown', stop);
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; }, { threshold: 0.3 }).observe(hero);
+  (async () => {
+    for (let i = 1; i <= ids.length; i++) {
+      for (let t = 0; t < 3000; t += 100) { await sleep(100); if (!auto) return; if (hover || !seen || document.hidden) t = Math.min(t, 1500); }
+      pick(i % ids.length, { slow: true });
+    }
+  })();
+
+  chips.forEach((b, i) => {
+    b.addEventListener('click', () => { stop(); pick(i, { slow: true }); });
+    b.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: chips.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      pick((to + chips.length) % chips.length, { focus: true });
+    });
   });
+  show.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-set-theme]');
+    if (!b) return;
+    setTheme(b.dataset.setTheme);
+    $$('[data-set-theme]', show).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  });
+  pick(at);
 }
 
 /* ===[ Tab bar and status bar ]================================ */
@@ -428,34 +486,6 @@ function initChrome() {
   addEventListener('resize', size);
   document.fonts?.ready.then(size);
   size();
-}
-
-/* ===[ Kinds of suggestion ]=================================== */
-
-function initKinds() {
-  const show = $('#kshow'), btns = $$('.klist button');
-  const kinds = [
-    ['git switch ', () => DATA.branch(), ''], ['git add ', DATA.changed, ''], ['cd ', DATA.folders, ''], ['npm run ', DATA.scripts, ''],
-    ['ssh ', DATA.hosts, ''], ['kill ', DATA.procs, ''], ['git commit --', DATA.flags, '--'], ['echo $', DATA.env, '$']];
-  const pick = (i, focus) => {
-    btns.forEach((b, j) => { b.setAttribute('aria-selected', String(i === j)); b.tabIndex = i === j ? 0 : -1; });
-    if (focus) btns[i].focus();
-    const [line, items, typed] = kinds[i];
-    const list = items().map((x) => ({ ...x, m: match(typed, x.title) }));
-    show.setAttribute('aria-labelledby', btns[i].id);
-    show.innerHTML = `<div class="ln"><span class="c2">❯</span> ${esc(line)}<span class="cb"></span></div><div class="pop">${rows(list, 0)}</div>`;
-    const lead = 2 + line.length - typed.length;
-    $('.pop', show).style.marginLeft = `calc(${lead}ch - 36px)`;
-    if (!reduced) $('.pop', show).animate([{ transform: 'translateY(-4px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: EASE });
-  };
-  btns.forEach((b, i) => {
-    b.addEventListener('click', () => pick(i));
-    b.addEventListener('keydown', (e) => {
-      const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-      if (d) { e.preventDefault(); pick((i + d + btns.length) % btns.length, true); }
-    });
-  });
-  pick(0);
 }
 
 /* ===[ Hover previews ]======================================== */
@@ -626,7 +656,7 @@ function initPalette() {
     ['Copy Homebrew Command', 'Install', 'copy', () => copy(BREW)],
     ...Object.entries(THEMES).map(([id, n]) => [`Theme: ${n}`, 'Appearance', 'theme', () => setTheme(id), id]),
     ...$$('.tab').map((t) => [`Go to ${t.textContent.trim()}`, 'Navigate', 'arrow', jump(t.hash)]),
-    ['Try the Demo Terminal', 'Navigate', 'play', () => { scrollTo(0, 0); $('.tin').focus({ preventScroll: true }); }],
+    ['Try the Demo Terminal', 'Navigate', 'play', () => { $('#suggestions').scrollIntoView(); $('.tin').focus({ preventScroll: true }); }],
     ['View Source on GitHub', 'Project', 'branch', visit(REPO)],
     ['Release Notes', 'Project', 'tag', visit(`${REPO}/releases`)],
     ['Report a Bug', 'Project', 'bug', visit(`${REPO}/issues`)],
@@ -683,7 +713,6 @@ initThemes();
 initChrome();
 initTerminal();
 initHero();
-initKinds();
 initHover();
 initMotion();
 initPalette();
