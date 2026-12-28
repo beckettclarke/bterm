@@ -357,6 +357,18 @@ function initTerminal() {
     e.preventDefault();
     if (r) { stop(); st.seen = true; accept(+r.dataset.i); input.focus({ preventScroll: true }); }
   });
+  // A suggestion chip types its command here
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-try]');
+    if (!a || st.busy) return;
+    // Following the link itself would take focus back off the demo and close its list
+    e.preventDefault();
+    $(a.hash).scrollIntoView();
+    stop();
+    st.seen = true;
+    if (matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true });
+    set(a.dataset.try, true);
+  });
   term.addEventListener('click', (e) => { if (!e.target.closest('.pop') && !String(getSelection())) input.focus({ preventScroll: true }); });
 
   print('<span class="d">Browser demo. Click to type, or try </span>help<span class="d">.</span>', false);
@@ -366,97 +378,49 @@ function initTerminal() {
   new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); if (live()) play(); } }, { threshold: 0.5 }).observe(term);
 }
 
-/* ===[ Hero: a chip for each feature ]========================= */
+/* ===[ Hero: one big prompt, and the feature chips ]============ */
 
 function initHero() {
-  const hero = $('.hero'), line = $('.b-line'), ghost = $('.b-ghost'), big = $('.big'), show = $('#hshow'), chips = $$('.feats button');
-  const list = (items, key) => `<div class="pop${key === '' ? ' ui' : ''}">${rows(items, 0, key)}</div>`;
-  const sugg = (cmd, items, typed, note, key) => ({ line: cmd, note, html: () => list(items().slice(0, 5).map((x) => ({ ...x, m: match(typed, x.title) })), key) });
-  const plain = (cmd, items, note, o = {}) => ({ line: cmd, note, html: () => list(items, ''), ...o });
-  const out = (cmd, html, note, o = {}) => ({ line: cmd, note, html: () => `<div class="card out">${html}</div>`, ...o });
-  const SW = { vercel: '#0a0a0a;--sa:#ededed', github: '#0d1117;--sa:#f78166', supabase: '#171717;--sa:#3ecf8e', 'vercel-light': '#fff;--sa:#171717', 'github-light': '#fff;--sa:#fd8c73' };
-  const P = '<span class="c4">bterm</span> <span class="c2">❯</span> ';
-  const FEATS = {
-    branches: sugg('git switch ', () => DATA.branch(), '', 'Branches and tags, newest first.'),
-    changed: sugg('git add ', DATA.changed, '', 'Files you changed, with their status.'),
-    folders: sugg('cd ', DATA.folders, '', 'The folders you use most come first.'),
-    scripts: sugg('npm run ', DATA.scripts, '', 'Works for make, just, cargo and swift too.'),
-    hosts: sugg('ssh ', DATA.hosts, '', 'Hosts from your SSH config.'),
-    procs: sugg('kill ', DATA.procs, '', 'Pick a process by name and get its pid.'),
-    flags: sugg('git commit --', DATA.flags, '--', 'Each flag says what it does.'),
-    env: sugg('echo $', DATA.env, '$', 'Environment variables, with their values.'),
-    history: { ...sugg('./bu', () => ['./build.sh', 'swift build', './build.sh --install', 'open build/bterm.app', './build.sh --universal'].map((t) => it(t, null, 'clock', 'd')), 'bu', 'Past commands fill in grey. → accepts, and ⇧⌘R searches them all.', '↩'), ghost: 'ild.sh' },
-    palette: plain('⌘P', [it('New Tab', '⌘T'), it('Open Settings…', '⌘,'), it('Reopen Closed Tab', '⇧⌘T'), it('Split Right', '⌘D'), it('New Window', '⌘N')], 'Search commands, themes and fonts.'),
-    splits: { line: '⌘D', note: '⇧⌘D splits down, and ⇧⌘↩ zooms one pane.', html: () => `<div class="card panes"><div>${P}npm run dev<br><span class="d">ready on :5173</span></div><div>${P}</div></div>` },
-    previews: out('Theme.swift:97', '<div class="cl"><span class="d">96</span></div><div class="cl t"><span class="d">97</span>  <span class="c5">static let</span> vercel = Theme(</div><div class="cl"><span class="d">98</span>      id: <span class="c2">"vercel"</span>,</div><div class="cl"><span class="d">99</span>      bg: <span class="c5">0x0a0a0a</span>,</div>', 'Hold ⌘ over a path, colour or timestamp. ⌘-click opens the file.', { link: true }),
-    notify: { line: './build.sh', note: 'For commands of 5 seconds or more in a pane you’re not looking at.', html: () => '<div class="note"><img src="assets/img/icon-512.png" alt="" width="56" height="56"><span><b>bterm</b><span>build.sh finished · 42s</span></span><time>now</time></div>' },
-    status: plain('swift build', [it('swift build', 'what’s running', 'play', 'c2'), it('~/Developer/bterm', 'click to go up', 'folder', 'c4'), it('main*', 'click to switch', 'branch', 'c5'), it('12s', 'time so far', 'clock', 'd')], 'All of this sits along the bottom of the window.'),
-    restore: plain('open -a bterm', ['Windows', 'Tabs', 'Splits', 'Folders', 'Scrollback'].map((t) => it(t, 'restored', 'check', 'c2')), 'Even after a force quit.'),
-    themes: { line: '⌘P theme', note: 'Pick one to try it on this page. You can import iTerm2 schemes too.', html: () => `<div class="pop ui">${Object.entries(THEMES).map(([id, n]) => `<button type="button" class="row" data-set-theme="${id}" aria-pressed="${id === themeNow()}"><span class="swatch" style="--sw:${SW[id]}"></span><span class="nm">${n}</span></button>`).join('')}</div>` },
-    paste: { line: '⌘V', note: 'It asks when each line would run as a command.', html: () => '<div class="card ask"><b>Paste 4 lines?</b><span>This shell would run each line as a command.</span><div aria-hidden="true"><span>Cancel</span><span>Paste</span></div></div>' },
-    size: out('du -s --si bterm.app', '7.5M    bterm.app', 'It’s a native AppKit app with no Electron. The download is 6.3 MB.'),
-    notarized: out('spctl -a -vv bterm.app', 'bterm.app: <span class="c2">accepted</span>\nsource=Notarized Developer ID', 'Apple checks each release for malware before you get it.'),
+  const hero = $('.hero'), line = $('.b-line'), pop = $('.pop', hero), feats = $('.feats'), toggle = $('.chip-toggle');
+  const sets = [['git switch ', DATA.branch()], ['npm run ', DATA.scripts()], ['git commit --', DATA.flags()]];
+  const show = (k) => {
+    pop.innerHTML = rows(sets[k][1].slice(0, 5), 0, '');
+    pop.style.visibility = '';
+    if (!reduced) pop.animate([{ transform: 'translateY(-6px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: EASE });
   };
-  const ids = chips.map((b) => b.dataset.feat);
-  let run = 0, at = 0;
+  show(0);
 
-  async function pick(i, { focus = false, slow = false } = {}) {
-    const me = ++run, f = FEATS[ids[i]];
-    at = i;
-    chips.forEach((b, j) => { b.setAttribute('aria-selected', String(i === j)); b.tabIndex = i === j ? 0 : -1; });
-    // Keep the chip in view on phones, where the row scrolls, without moving the page
-    const row = chips[i].parentElement;
-    if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: chips[i].offsetLeft - row.offsetLeft - 40, behavior: reduced ? 'auto' : 'smooth' });
-    if (focus) chips[i].focus({ preventScroll: true });
-    show.setAttribute('aria-labelledby', chips[i].id);
-    big.style.setProperty('--n', Math.max(11, f.line.length + (f.ghost || '').length + 1));
-    line.classList.toggle('link', !!f.link);
-    ghost.textContent = '';
-    const fill = () => {
-      ghost.textContent = f.ghost || '';
-      show.innerHTML = `${f.html()}<p>${f.note}</p>`;
-      if (!reduced) show.firstElementChild.animate([{ transform: 'translateY(-6px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: EASE });
-    };
-    if (reduced || !slow) { line.textContent = f.line; fill(); return; }
-    show.firstElementChild?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' });
-    line.textContent = '';
-    for (const c of f.line) { await sleep(38); if (me !== run) return; line.textContent += c; }
-    await sleep(120);
-    if (me === run) fill();
-  }
+  // Each row holds its links twice, so the loop has no seam
+  $$('.chip-row', feats).forEach((row) => [...row.children].forEach((a) => {
+    const copy = a.cloneNode(true);
+    copy.tabIndex = -1;
+    copy.setAttribute('aria-hidden', 'true');
+    row.append(copy);
+  }));
+  let paused = false, seen = true;
+  const sync = () => feats.classList.toggle('paused', paused || !seen);
+  toggle.addEventListener('click', () => {
+    paused = !paused;
+    toggle.classList.toggle('on', paused);
+    toggle.setAttribute('aria-label', paused ? 'Play animations' : 'Pause animations');
+    hero.classList.toggle('still', paused);
+    sync();
+  });
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; sync(); }).observe(hero);
+  if (reduced) return;
+  feats.classList.add('scrolling');
 
-  // Goes through every feature once, then rests on the first. Any click or key stops it,
-  // and it waits while you're pointing at the hero or have scrolled past it.
-  let auto = !reduced, hover = false, seen = true;
-  const stop = () => { auto = false; };
-  hero.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover = true; });
-  hero.addEventListener('pointerleave', () => { hover = false; });
-  hero.addEventListener('focusin', stop);
-  hero.addEventListener('pointerdown', stop);
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; }, { threshold: 0.3 }).observe(hero);
+  const wait = async (ms) => { await sleep(ms); while (paused || !seen || document.hidden) await sleep(200); };
   (async () => {
-    for (let i = 1; i <= ids.length; i++) {
-      for (let t = 0; t < 3000; t += 100) { await sleep(100); if (!auto) return; if (hover || !seen || document.hidden) t = Math.min(t, 1500); }
-      pick(i % ids.length, { slow: true });
+    for (let k = 0; ; ) {
+      await wait(3600);
+      k = (k + 1) % sets.length;
+      pop.style.visibility = 'hidden';
+      while (line.textContent) { line.textContent = line.textContent.slice(0, -1); await wait(22); }
+      for (const ch of sets[k][0]) { line.textContent += ch; await wait(75); }
+      show(k);
     }
   })();
-
-  chips.forEach((b, i) => {
-    b.addEventListener('click', () => { stop(); pick(i, { slow: true }); });
-    b.addEventListener('keydown', (e) => {
-      const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: chips.length - 1 }[e.key];
-      if (to === undefined) return;
-      e.preventDefault();
-      pick((to + chips.length) % chips.length, { focus: true });
-    });
-  });
-  show.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-set-theme]');
-    if (!b) return;
-    setTheme(b.dataset.setTheme);
-    $$('[data-set-theme]', show).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  });
-  pick(at);
 }
 
 /* ===[ Tab bar and status bar ]================================ */
@@ -466,6 +430,7 @@ function initChrome() {
   const secs = $$('main [data-dir]');
   let cur;
   const update = (force) => {
+    document.documentElement.classList.toggle('at-top', scrollY < 24);
     const mid = innerHeight * 0.4;
     const at = secs.findLast((s) => s.getBoundingClientRect().top <= mid);
     if (at === cur && force !== true) return;
@@ -477,7 +442,7 @@ function initChrome() {
       if (yes) { t.setAttribute('aria-current', 'true'); on = t; } else t.removeAttribute('aria-current');
     });
     line.style.opacity = on ? 1 : 0;
-    if (on) line.style.transform = `translateX(${on.offsetLeft + 12}px) scaleX(${on.offsetWidth - 28})`;
+    if (on) line.style.transform = `translateX(${on.offsetLeft + 14}px) scaleX(${on.offsetWidth - 28})`;
     label.textContent = at ? `~/bterm/${at.dataset.dir}` : '~/bterm';
   };
   let tick = false;
@@ -655,7 +620,7 @@ function initPalette() {
     ['Download bterm', 'Install', 'down', visit('download/')],
     ['Copy Homebrew Command', 'Install', 'copy', () => copy(BREW)],
     ...Object.entries(THEMES).map(([id, n]) => [`Theme: ${n}`, 'Appearance', 'theme', () => setTheme(id), id]),
-    ...$$('.tab').map((t) => [`Go to ${t.textContent.trim()}`, 'Navigate', 'arrow', jump(t.hash)]),
+    ...$$('main [data-dir]').map((s) => [`Go to ${s.id[0].toUpperCase()}${s.id.slice(1)}`, 'Navigate', 'arrow', jump(`#${s.id}`)]),
     ['Try the Demo Terminal', 'Navigate', 'play', () => { $('#suggestions').scrollIntoView(); $('.tin').focus({ preventScroll: true }); }],
     ['View Source on GitHub', 'Project', 'branch', visit(REPO)],
     ['Release Notes', 'Project', 'tag', visit(`${REPO}/releases`)],
