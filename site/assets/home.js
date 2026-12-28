@@ -24,7 +24,7 @@ async function copy(text) {
     const t = Object.assign(document.createElement('textarea'), { value: text });
     document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
   }
-  toast('Copied. Paste it into your terminal.');
+  toast('Copied');
 }
 
 /* ===[ Themes ]================================================ */
@@ -256,12 +256,12 @@ function initTerminal() {
     if (!cmd) { /* just a new prompt */ }
     else if (cmd === 'clear') out.replaceChildren();
     else if (a === 'help') {
-      print('Try one of these. The suggestions work like they do in the app.');
-      [['git switch', 'switch branches'], ['./build.sh', 'build bterm, sort of'], ['ls, cat, cd', 'look around'],
-        ['theme', 'repaint this page (only here, not a real command)'], ['brew install', 'copy the install command'], ['clear', 'start over']]
+      print('These work in the demo:');
+      [['git switch', 'switch branches'], ['./build.sh', 'pretend to build bterm'], ['ls, cat, cd', 'look around'],
+        ['theme', 'change the page theme (not a real command)'], ['brew install', 'copy the install command'], ['clear', 'start over']]
         .forEach(([x, y]) => print(`  <span class="c4">${x.padEnd(14)}</span><span class="d">${y}</span>`));
     } else if (a === 'theme') {
-      if (THEMES[b]) { setTheme(b); print(`Now wearing ${THEMES[b]}.`); } else print(Object.keys(THEMES).join('  '));
+      if (THEMES[b]) { setTheme(b); print(`Theme set to ${THEMES[b]}.`); } else print(Object.keys(THEMES).join('  '));
     } else if (a === './build.sh') {
       await stream('build.sh', [[350, '› compiling (release)'], [1100, '› icon'], [350, `<span class="c2">› built build/bterm.app 1.7.0 (3.9M, arm64)</span>`]]);
     } else if (a === 'git') {
@@ -276,7 +276,7 @@ function initTerminal() {
         [['dc800eb', 'Release 1.7.0'], ['4fe6b40', 'Stop Ctrl-C from lagging behind buffered output floods'], ['135a119', 'Add a contributing guide'],
           ['ea2c901', 'Make status bar segments interactive'], ['d6404cc', 'Add clickable file:line paths and Command-hover previews']]
           .forEach(([h, m]) => print(`<span class="c3">${h}</span> ${m}`));
-      } else err('That one needs the real app.');
+      } else err('Not in the demo.');
     } else if (a === 'ls') {
       const dir = b ? b.replace(/\/?$/, '/') : '';
       const list = FILES[dir];
@@ -284,15 +284,15 @@ function initTerminal() {
     } else if (a === 'cat') {
       if (b === 'README.md') { print('# bterm'); print('A small, fast, native terminal for macOS, with tabs, splits, a command palette and five themes.'); }
       else if (b === 'LICENSE') print('MIT License. Copyright (c) 2026 Beckett Clarke');
-      else err(b ? `cat: ${b}: open it on GitHub instead` : 'usage: cat file');
+      else err(b ? `cat: ${b}: not in the demo` : 'usage: cat file');
     } else if (a === 'cd') { st.cwd = (b || '~').replace(/\/$/, '').split('/').pop() || '~'; }
     else if (a === 'pwd') print(`/Users/you/Developer/${esc(st.cwd)}`);
     else if (a === 'echo') print(esc(cmd.slice(5)));
     else if (a === 'date') print(new Date().toString());
-    else if (a === 'whoami') print('someone about to download bterm');
-    else if (a === 'brew') { copy(BREW); print('Copied the install command. Paste it into the terminal you have now.'); }
-    else if (a === 'exit') print('This one lives in your browser. Close the tab to quit.');
-    else if (['vim', 'ssh', 'kill', 'npm', 'open', 'htop', 'tmux'].includes(a)) err(`${a} needs the real app.`);
+    else if (a === 'whoami') print('you');
+    else if (a === 'brew') { copy(BREW); print('Copied the install command.'); }
+    else if (a === 'exit') print('Close the browser tab instead.');
+    else if (['vim', 'ssh', 'kill', 'npm', 'open', 'htop', 'tmux'].includes(a)) err(`${a}: not in the demo`);
     else err(`zsh: command not found: ${a}`);
     draw();
     requestAnimationFrame(() => { caret.style.transition = ''; });
@@ -359,7 +359,7 @@ function initTerminal() {
   });
   term.addEventListener('click', (e) => { if (!e.target.closest('.pop') && !String(getSelection())) input.focus({ preventScroll: true }); });
 
-  print('<span class="d">A demo of bterm, running in your browser. Click and type, or try </span>help<span class="d">.</span>', false);
+  print('<span class="d">Browser demo. Click to type, or try </span>help<span class="d">.</span>', false);
   draw();
   document.fonts?.ready.then(() => draw());
   new ResizeObserver(() => draw()).observe(term);

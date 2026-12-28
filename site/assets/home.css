@@ -252,9 +252,7 @@ h3 { font-weight: 500; font-size: 22px; line-height: 1.25; letter-spacing: -.012
 .frame { margin: 0 var(--pad); }
 .frame .shot { width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--border), 0 24px 64px -16px var(--shadow); }
 .shot { transition: opacity .2s var(--ease); }
-.facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 16px 32px; padding: 32px var(--pad) clamp(56px, 6vw, 88px); font-size: 15px; }
-.facts dt { color: var(--muted); }
-.facts dd { font-weight: 500; font-variant-numeric: tabular-nums; }
+.fact { padding: 24px var(--pad) clamp(56px, 6vw, 88px); font-size: 15px; color: var(--muted); }
 
 /* Split panes. One-pixel dividers, no cards. */
 .split { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--border); }
@@ -316,7 +314,6 @@ h3 { font-weight: 500; font-size: 22px; line-height: 1.25; letter-spacing: -.012
 .shots figcaption p { max-width: 30em; color: var(--muted); }
 
 .more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px clamp(24px, 4vw, 64px); padding: 48px var(--pad) 64px; border-top: 1px solid var(--border); color: var(--muted); }
-.more b { color: var(--fg); }
 
 /* Motion */
 .motion { grid-template-columns: 5fr 7fr; }
@@ -411,7 +408,6 @@ h3 { font-weight: 500; font-size: 22px; line-height: 1.25; letter-spacing: -.012
   .split, .keys, .ways, .more { grid-template-columns: minmax(0, 1fr); }
   .split > * + * { border-left: 0; border-top: 1px solid var(--border); }
   .ways .main { border-bottom: 0; }
-  .facts { grid-template-columns: 1fr 1fr; justify-content: stretch; }
   .kshow { min-height: 372px; }
   .mstage { padding-block: 32px; }
   .mw { height: 340px; }

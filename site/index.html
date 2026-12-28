@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>bterm, the small Mac terminal that finishes your commands</title>
-<meta name="description" content="bterm is a free, native terminal for macOS. It suggests branches, files, flags and past commands as you type, with tabs, splits, a command palette and five themes.">
+<title>bterm, a Mac terminal that finishes your commands</title>
+<meta name="description" content="bterm is a free, native terminal for macOS. Type git switch and your branches drop down under the cursor. Files, flags, scripts and SSH hosts work the same way.">
 <meta name="theme-color" content="#121212">
 <link rel="icon" href="assets/img/favicon-64.png" type="image/png">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
@@ -12,8 +12,8 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="bterm">
 <meta property="og:url" content="https://term.beckettclarke.ca/">
-<meta property="og:title" content="bterm, the small Mac terminal that finishes your commands">
-<meta property="og:description" content="Suggests branches, files, flags and past commands as you type. Native AppKit, free and open source.">
+<meta property="og:title" content="bterm, a Mac terminal that finishes your commands">
+<meta property="og:description" content="Type git switch and your branches drop down under the cursor. Free and open source.">
 <meta property="og:image" content="https://term.beckettclarke.ca/assets/img/og.jpg">
 <meta property="og:image:width" content="2400">
 <meta property="og:image:height" content="1256">
@@ -28,8 +28,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://beckettclarke.github.io/resources/fonts/satoshi/import.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="assets/home.css?v=1">
-<script src="assets/home.js?v=1" defer></script>
+<link rel="stylesheet" href="assets/home.css?v=3">
+<script src="assets/home.js?v=2" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></symbol><symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h2.6l1.5 1.75h5.4c.83 0 1.5.67 1.5 1.5v5.5c0 .83-.67 1.5-1.5 1.5h-9.5c-.83 0-1.5-.67-1.5-1.5z"/></symbol><symbol id="i-branch" viewBox="0 0 16 16"><path d="M8 14V9.5M8 9.5C8 7 4 7.5 4 4M8 9.5C8 7 12 7.5 12 4M2.25 5.5 4 3.5l1.75 2M10.25 5.5 12 3.5l1.75 2"/></symbol><symbol id="i-tag" viewBox="0 0 16 16"><path d="M8.6 2.25h4.15c.55 0 1 .45 1 1V7.4c0 .27-.1.52-.3.7l-5.2 5.2a1 1 0 0 1-1.4 0L2.7 9.15a1 1 0 0 1 0-1.4l5.2-5.2c.18-.2.43-.3.7-.3z"/><circle cx="10.75" cy="5.25" r=".75"/></symbol><symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></symbol><symbol id="i-check" viewBox="0 0 16 16"><path d="m3 8.5 3.2 3L13 4.5"/></symbol><symbol id="i-down" viewBox="0 0 16 16"><path d="M8 2.75v10M3.75 8.5 8 12.75 12.25 8.5"/></symbol><symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.75h5l3.25 3.25v8c0 .7-.55 1.25-1.25 1.25H4c-.7 0-1.25-.55-1.25-1.25V3c0-.7.55-1.25 1.25-1.25z"/><path d="M9 1.75V5h3.25"/></symbol><symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.75V8l2.25 1.5"/></symbol><symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z"/></symbol><symbol id="i-network" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 1.8 2.6 3.8 2.6 6S10 12.200 8 14C6 12.200 5.400 10.200 5.400 8S6 3.800 8 2z"/></symbol><symbol id="i-cpu" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.25"/><path d="M6.250 1.750V4M9.750 1.750V4M6.250 12v2.250M9.750 12v2.250M1.750 6.250H4M1.750 9.750H4M12 6.250h2.250M12 9.750h2.250"/></symbol><symbol id="i-dollar" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M10 6.100C9.700 5.400 9 5 8 5c-1.200 0-2 .6-2 1.500C6 8.700 10 7.300 10 9.500c0 .9-.8 1.500-2 1.500-1.100 0-1.800-.4-2.100-1.100M8 4v8"/></symbol><symbol id="i-switch" viewBox="0 0 16 16"><rect x="1.750" y="2.750" width="12.500" height="4.500" rx="2.250"/><circle cx="4" cy="5" r=".6"/><rect x="1.750" y="8.750" width="12.500" height="4.500" rx="2.250"/><circle cx="12" cy="11" r=".6"/></symbol><symbol id="i-arrow" viewBox="0 0 16 16"><path d="M2.750 8h10M8.500 3.750 12.750 8 8.500 12.250"/></symbol><symbol id="i-theme" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 2v12M8 5h4.900M8 8h6M8 11h4.900"/></symbol><symbol id="i-bug" viewBox="0 0 16 16"><rect x="5" y="5" width="6" height="8" rx="3"/><path d="M6 5a2 2 0 0 1 4 0M5 8H2M5 11l-2.500 1.500M11 8h3M11 11l2.500 1.500M5 6 3 4.500M11 6l2-1.500"/></symbol></defs></svg>
@@ -38,7 +38,7 @@
 <header class="tabbar">
   <a class="brand" href="./" aria-label="bterm, home"><img src="assets/img/icon-512.png" alt="" width="28" height="28"><span>bterm</span></a>
   <nav class="tabs" aria-label="Main">
-    <a class="tab" href="#features"><span class="dot"></span>Suggestions</a><a class="tab" href="#window"><span class="dot"></span>Window</a><a class="tab" href="#motion"><span class="dot"></span>Motion</a><a class="tab" href="#shortcuts"><span class="dot"></span>Shortcuts</a><a class="tab" href="#install"><span class="dot"></span>Install</a>
+    <a class="tab" href="#suggestions"><span class="dot"></span>Suggestions</a><a class="tab" href="#features"><span class="dot"></span>Features</a><a class="tab" href="#motion"><span class="dot"></span>Motion</a><a class="tab" href="#shortcuts"><span class="dot"></span>Shortcuts</a><a class="tab" href="#install"><span class="dot"></span>Install</a>
     <span class="tab-line" aria-hidden="true"></span>
   </nav>
   <button class="cmds" type="button" data-palette aria-haspopup="dialog" aria-label="Commands"><svg class="ic " aria-hidden="true"><use href="#i-search"/></svg><span>Commands</span><kbd>⌘P</kbd></button>
@@ -49,13 +49,13 @@
 
   <section class="hero" id="top">
     <div class="pitch">
-      <h1 aria-label="The small Mac terminal that finishes your commands"><span aria-hidden="true">The small Mac terminal that finishes your <span class="nb">co<span class="h-caret"></span><span class="h-ghost">mmands</span><button class="h-key" type="button" tabindex="-1" title="Press → to accept">→</button></span></span></h1>
-      <p class="lede">bterm suggests branches, files, flags and past commands as you type. It’s built in AppKit, with no Electron and no web view.</p>
+      <h1 aria-label="A Mac terminal that finishes your commands"><span aria-hidden="true">A Mac terminal that finishes your <span class="nb">co<span class="h-caret"></span><span class="h-ghost">mmands</span><button class="h-key" type="button" tabindex="-1" title="Press → to accept">→</button></span></span></h1>
+      <p class="lede">Type <code>git switch</code> and your branches drop down under the cursor. Files, flags, scripts and SSH hosts work the same way.</p>
       <div class="actions">
         <a class="btn" href="download/" data-download><svg class="ic " aria-hidden="true"><use href="#i-down"/></svg>Download for macOS</a>
         <button class="brew" type="button" data-copy="brew install --cask beckettclarke/tap/bterm" aria-label="Copy the Homebrew install command"><code><i>$</i> brew install --cask <span>beckettclarke/tap/bterm</span></code><svg class="ic i-copy" aria-hidden="true"><use href="#i-copy"/></svg><svg class="ic i-done" aria-hidden="true"><use href="#i-check"/></svg></button>
       </div>
-      <p class="meta"><span data-version>v1.7.0</span><span>macOS 13 or later</span><span>Apple silicon and Intel</span><span>Free, MIT</span></p>
+      <p class="meta"><span data-version>v1.7.0</span><span>macOS 13 or later</span><span>Free and open source</span></p>
     </div>
     <div class="divider" role="separator" aria-orientation="vertical" aria-label="Resize the demo terminal" aria-valuemin="30" aria-valuemax="65" aria-valuenow="46" tabindex="0"></div>
     <div class="term" id="term" role="group" aria-label="A demo of bterm you can type in">
@@ -68,50 +68,44 @@
 
   <section class="real" aria-labelledby="real-t">
     <div class="head">
-      <h2 id="real-t">Five themes, and this page wears them&nbsp;too</h2>
+      <h2 id="real-t">Pick a theme or import your own</h2>
       <div class="chips" role="radiogroup" aria-label="Theme">
         <button type="button" role="radio" aria-checked="false" data-theme-pick="vercel" style="--sw:#0a0a0a;--sa:#ededed">Vercel</button><button type="button" role="radio" aria-checked="false" data-theme-pick="github" style="--sw:#0d1117;--sa:#f78166">GitHub Dark</button><button type="button" role="radio" aria-checked="false" data-theme-pick="supabase" style="--sw:#171717;--sa:#3ecf8e">Supabase</button><button type="button" role="radio" aria-checked="false" data-theme-pick="vercel-light" style="--sw:#ffffff;--sa:#171717">Vercel Light</button><button type="button" role="radio" aria-checked="false" data-theme-pick="github-light" style="--sw:#ffffff;--sa:#fd8c73">GitHub Light</button>
       </div>
     </div>
     <figure class="frame"><img class="shot" data-shot="stage" src="assets/shots/stage-supabase.png" width="2560" height="1560" alt="bterm 1.7.0 with three panes. On the left, fastfetch reports a 14-inch MacBook Pro with an M5 Pro. On the right, vim has Theme.swift open above a prompt where git switch is typed and a list of branches and tags hangs from the cursor." decoding="async"></figure>
-    <dl class="facts">
-      <div><dt>On disk</dt><dd>7.5 MB</dd></div>
-      <div><dt>To download</dt><dd>6.3 MB</dd></div>
-      <div><dt>Built with</dt><dd>AppKit and Core Animation</dd></div>
-      <div><dt>Emulation</dt><dd>xterm, truecolor, Kitty, Sixel</dd></div>
-    </dl>
+    <p class="fact">You can import iTerm2 colour schemes. bterm is written in Swift with AppKit, and takes up 7.5 MB.</p>
   </section>
 
-  <section class="sec" id="features" data-dir="suggestions" aria-labelledby="f-t">
+  <section class="sec" id="suggestions" data-dir="suggestions" aria-labelledby="f-t">
     <div class="head">
-      <h2 id="f-t">It looks things up while you type</h2>
-      <p>The list hangs from your cursor and knows which command you’re in. <kbd>⇥</kbd> takes the top one. Keep typing and it narrows, even if you skip letters.</p>
+      <h2 id="f-t">Suggestions show up as you type</h2>
+      <p>Press <kbd>⇥</kbd> to accept one. You don’t have to type it exactly: <code>hp</code> finds <code>hover-previews</code>.</p>
     </div>
     <div class="split kinds">
       <div class="klist" role="tablist" aria-label="Kinds of suggestion" aria-orientation="vertical">
-        <button type="button" role="tab" id="k0" aria-controls="kshow" aria-selected="true" tabindex="0"><code>git switch</code><span>Branches and tags, newest first</span></button><button type="button" role="tab" id="k1" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>git add</code><span>Files you changed, with their status</span></button><button type="button" role="tab" id="k2" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>cd</code><span>The folders you use most</span></button><button type="button" role="tab" id="k3" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>npm run</code><span>Scripts, plus make, just, cargo and swift</span></button><button type="button" role="tab" id="k4" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>ssh</code><span>Hosts from your SSH config</span></button><button type="button" role="tab" id="k5" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>kill</code><span>Running processes</span></button><button type="button" role="tab" id="k6" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>git commit --</code><span>Flags, each with what it does</span></button><button type="button" role="tab" id="k7" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>echo $</code><span>Environment variables</span></button>
+        <button type="button" role="tab" id="k0" aria-controls="kshow" aria-selected="true" tabindex="0"><code>git switch</code><span>Branches and tags, newest first</span></button><button type="button" role="tab" id="k1" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>git add</code><span>Files you changed, with their status</span></button><button type="button" role="tab" id="k2" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>cd</code><span>The folders you use most</span></button><button type="button" role="tab" id="k3" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>npm run</code><span>Scripts. Also make, just, cargo and swift</span></button><button type="button" role="tab" id="k4" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>ssh</code><span>Hosts from your SSH config</span></button><button type="button" role="tab" id="k5" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>kill</code><span>Running processes</span></button><button type="button" role="tab" id="k6" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>git commit --</code><span>Flags, each with what it does</span></button><button type="button" role="tab" id="k7" aria-controls="kshow" aria-selected="false" tabindex="-1"><code>echo $</code><span>Environment variables</span></button>
       </div>
       <div class="kshow mono" id="kshow" role="tabpanel" aria-labelledby="k0"></div>
     </div>
     <div class="split hist">
       <figure class="crop"><div class="view"><img class="shot" data-shot="history" src="assets/shots/history-supabase.png" width="2560" height="1560" alt="The history picker with bu typed, listing past commands that match, such as ./build.sh and swift build." loading="lazy" decoding="async"></div></figure>
       <div class="say">
-        <h3>Your history, one key away</h3>
-        <p>Start a command you’ve run before and the rest shows up in grey. Press <kbd>→</kbd> to take it all, or <span class="nb"><kbd>⌥</kbd><kbd>→</kbd></span> for one word.</p>
-        <p>Each pane keeps its own history, so <kbd>↑</kbd> only brings back what you typed there. <span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>R</kbd></span> searches everything.</p>
+        <h3>Past commands fill in after the cursor</h3>
+        <p>The rest of the command appears in grey. Press <kbd>→</kbd> to accept it, or <span class="nb"><kbd>⌥</kbd><kbd>→</kbd></span> for one word.</p>
+        <p>Each pane keeps its own <kbd>↑</kbd> history. <span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>R</kbd></span> searches all your history.</p>
       </div>
     </div>
   </section>
 
-  <section class="sec" id="window" data-dir="window" aria-labelledby="w-t">
+  <section class="sec" id="features" data-dir="features" aria-labelledby="w-t">
     <div class="head">
-      <h2 id="w-t">Small things that save a trip</h2>
-      <p>They work from the first launch. A short snippet from Settings adds exit codes and jumping between prompts.</p>
+      <h2 id="w-t">What else it does</h2>
     </div>
     <div class="split wide-l">
       <div class="say hov">
-        <h3>Hold <kbd>⌘</kbd> and point</h3>
-        <p>Paths, colours and timestamps preview in place. Click a <code>file:line</code> to open it there.</p>
+        <h3>Hold <kbd>⌘</kbd> over a path to see the file</h3>
+        <p>It works on hex colours and Unix timestamps too. <kbd>⌘</kbd>-click <code>Theme.swift:97</code> to open the file at line 97.</p>
         <div class="hovdemo mono" aria-label="Example output with previews">
           <div class="ln"><b class="c1">warning</b>: unused variable in <button type="button" class="tok" data-hov="file">Theme.swift:97</button></div>
           <div class="ln">accent changed to <button type="button" class="tok" data-hov="color">#3ecf8e</button></div>
@@ -120,45 +114,45 @@
         </div>
       </div>
       <div class="say">
-        <h3>It taps you when it’s done</h3>
-        <p>Start a long build and go do something else. When it finishes, or a pane you’re not watching rings the bell, you get a notification.</p>
+        <h3>You get a notification when a build ends</h3>
+        <p>bterm sends one for any command that ran 5 seconds or longer in a pane you’re not looking at. You can change the 5 seconds.</p>
         <div class="note" aria-label="Example notification"><img src="assets/img/icon-512.png" alt="" width="40" height="40" loading="lazy"><span><b>bterm</b><span>build.sh finished · 42s</span></span><time>now</time></div>
       </div>
     </div>
     <div class="split wide-r">
       <div class="say">
-        <h3>A status bar that already works</h3>
-        <p>The process, folder, branch and timing. Click one to copy the command, jump to a parent folder or switch branches.</p>
+        <h3>The status bar shows what’s running</h3>
+        <p>Next to it are the folder, the git branch and the time so far. Click the folder to go up a level or more, or the branch to switch.</p>
         <div class="sbar" aria-label="Example status bar"><span><i class="dot on"></i><b class="mono">swift build</b></span><span><svg class="ic " aria-hidden="true"><use href="#i-folder"/></svg>~/Developer/bterm</span><span><svg class="ic " aria-hidden="true"><use href="#i-branch"/></svg>main*</span><span class="r mono">12s</span></div>
       </div>
       <div class="say">
-        <h3>Quit whenever you like</h3>
-        <p>Windows, tabs, splits, folders and scrollback all come back at the next launch, colours included. That still works if bterm was force quit. You can have full-screen programs start again too.</p>
-        <p>Closed a tab by mistake? <span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd></span> brings it back with its output.</p>
+        <h3>Your tabs come back after you quit</h3>
+        <p>So do the splits, folders and scrollback, even after a force quit.</p>
+        <p><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd></span> reopens the last tab you closed, with its output.</p>
       </div>
     </div>
     <div class="split shots">
-      <figure class="crop pal"><div class="view"><img class="shot" data-shot="palette" src="assets/shots/palette-supabase.png" width="2560" height="1560" alt="The command palette open over a terminal, listing New Tab, Open Settings, Rename Tab, Split Right and more, each with its shortcut." loading="lazy" decoding="async"></div><figcaption><h3>Every command under <span class="nb"><kbd>⌘</kbd><kbd>P</kbd></span></h3><p>Themes and fonts are in there as well, and preview as you arrow through them.</p></figcaption></figure>
-      <figure class="crop set"><div class="view"><img class="shot" data-shot="settings" src="assets/shots/settings-supabase.png" width="1600" height="1280" alt="The Settings window on the Appearance page, with five theme cards and a switch to follow the system appearance." loading="lazy" decoding="async"></div><figcaption><h3>Settings with a window</h3><p>Every open terminal updates as you change them. Import iTerm2 colours, or pair a light theme with a dark one.</p></figcaption></figure>
+      <figure class="crop pal"><div class="view"><img class="shot" data-shot="palette" src="assets/shots/palette-supabase.png" width="2560" height="1560" alt="The command palette open over a terminal, listing New Tab, Open Settings, Rename Tab, Split Right and more, each with its shortcut." loading="lazy" decoding="async"></div><figcaption><h3>Search commands with <span class="nb"><kbd>⌘</kbd><kbd>P</kbd></span></h3><p>Arrow through the themes to preview them.</p></figcaption></figure>
+      <figure class="crop set"><div class="view"><img class="shot" data-shot="settings" src="assets/shots/settings-supabase.png" width="1600" height="1280" alt="The Settings window on the Appearance page, with five theme cards and a switch to follow the system appearance." loading="lazy" decoding="async"></div><figcaption><h3>Settings apply as you change them</h3><p>You can set one theme for light mode and one for dark.</p></figcaption></figure>
     </div>
     <ul class="more">
-      <li><b>Real xterm emulation</b> through <a href="https://github.com/migueldeicaza/SwiftTerm">SwiftTerm</a>. vim, htop and tmux all work, with inline images and OSC&nbsp;8 links.</li>
-      <li><b>Profiles</b> open a tab in a folder you chose and run a command there if you like.</li>
-      <li><b>Drop a file</b> on a pane to paste its path. Drop a folder on the Dock icon to open it.</li>
-      <li><b>Paste protection</b> asks first when several lines would run as commands.</li>
-      <li><b>Any monospaced font</b> on your Mac, with a live preview.</li>
-      <li><b>Metal rendering</b> for very heavy output. Off by default, because the cursor can’t glide with it on.</li>
+      <li>vim, htop, tmux and inline images work. The emulation comes from <a href="https://github.com/migueldeicaza/SwiftTerm">SwiftTerm</a>.</li>
+      <li>A profile opens a tab in a folder you choose, and can run a command there.</li>
+      <li>Drop a file on a pane to paste its path. Drop a folder on the Dock icon to open it.</li>
+      <li>bterm asks before you paste several lines that would each run as a command.</li>
+      <li>You can use any monospaced font on your Mac.</li>
+      <li>Metal rendering is there for very heavy output. It’s off by default because it turns off the cursor glide.</li>
     </ul>
   </section>
 
   <section class="sec" id="motion" data-dir="motion" aria-labelledby="m-t">
     <div class="head">
-      <h2 id="m-t">Motion that shows where things went</h2>
-      <p>Pick one to play it. In the app it follows Reduce Motion, and line slide and cursor glide each have a switch.</p>
+      <h2 id="m-t">Animations you can turn off</h2>
+      <p>Click one to play it. bterm follows Reduce Motion, and Settings has switches for smooth scrolling and cursor glide.</p>
     </div>
     <div class="split motion">
       <div class="mlist">
-        <button type="button" data-play="lines" aria-pressed="false"><b>New lines</b><span>Slide up from below as output scrolls. Floods like <code>cat</code> and <code>yes</code> skip it, and so do full-screen apps.</span></button><button type="button" data-play="cursor" aria-pressed="false"><b>Cursor</b><span>Glides between cells and fades as it blinks.</span></button><button type="button" data-play="tabs" aria-pressed="false"><b>Tabs</b><span>Grow in and collapse out, and the underline slides between them.</span></button><button type="button" data-play="panes" aria-pressed="false"><b>Panes</b><span>New splits rise in, and the panes you left dim.</span></button><button type="button" data-play="status" aria-pressed="false"><b>Status</b><span>The dot pings when a command starts. A background tab with new output gets a blue one.</span></button><button type="button" data-play="resize" aria-pressed="false"><b>Resizing</b><span>A columns by rows readout sits in the middle while you drag.</span></button>
+        <button type="button" data-play="lines" aria-pressed="false"><b>New lines</b><span>They slide up as output scrolls. Big bursts of output and full-screen apps skip it.</span></button><button type="button" data-play="cursor" aria-pressed="false"><b>Cursor</b><span>It glides from cell to cell and fades when it blinks.</span></button><button type="button" data-play="tabs" aria-pressed="false"><b>Tabs</b><span>They grow when you open them and shrink when you close them.</span></button><button type="button" data-play="panes" aria-pressed="false"><b>Panes</b><span>New splits rise into place. The other panes dim.</span></button><button type="button" data-play="status" aria-pressed="false"><b>Status</b><span>The dot pulses when a command starts. It’s blue on background tabs with new output.</span></button><button type="button" data-play="resize" aria-pressed="false"><b>Resizing</b><span>You see the columns and rows while you drag.</span></button>
       </div>
       <div class="mstage" aria-hidden="true">
         <div class="mw">
@@ -173,18 +167,18 @@
 
   <section class="sec" id="shortcuts" data-dir="shortcuts" aria-labelledby="s-t">
     <div class="head">
-      <h2 id="s-t">Shortcuts you already know</h2>
-      <p>They match Terminal and iTerm where they can. Change any menu shortcut in Settings by pressing the keys you want.</p>
+      <h2 id="s-t">Keyboard shortcuts</h2>
+      <p>You can change the menu shortcuts in Settings. Previous prompt and Select last output need a snippet in your shell config, which Settings can copy for you.</p>
     </div>
     <div class="split keys">
-      <div class="say"><h3>Tabs and panes</h3><dl><div><dt>New tab</dt><dd><kbd>⌘</kbd><kbd>T</kbd></dd></div><div><dt>Reopen closed tab</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>T</kbd></dd></div><div><dt>Split right</dt><dd><kbd>⌘</kbd><kbd>D</kbd></dd></div><div><dt>Split down</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>D</kbd></dd></div><div><dt>Zoom the pane</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>↩</kbd></dd></div><div><dt>Move between panes</dt><dd><span class="nb"><kbd>⌥</kbd><kbd>⌘</kbd></span><kbd>←</kbd></dd></div><div><dt>Resize the pane</dt><dd><span class="nb"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd></span><kbd>→</kbd></dd></div></dl></div><div class="say"><h3>Command line</h3><dl><div><dt>Accept the ghost text</dt><dd><kbd>→</kbd></dd></div><div><dt>Accept one word</dt><dd><kbd>⌥</kbd><kbd>→</kbd></dd></div><div><dt>Accept a suggestion</dt><dd><kbd>⇥</kbd></dd></div><div><dt>Search history</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>R</kbd></dd></div><div><dt>Clear the line</dt><dd><kbd>⌘</kbd><kbd>⌫</kbd></dd></div><div><dt>Clear the buffer</dt><dd><kbd>⌘</kbd><kbd>K</kbd></dd></div><div><dt>Find</dt><dd><kbd>⌘</kbd><kbd>F</kbd></dd></div></dl></div><div class="say"><h3>Everywhere</h3><dl><div><dt>Command palette</dt><dd><kbd>⌘</kbd><kbd>P</kbd></dd></div><div><dt>Settings</dt><dd><kbd>⌘</kbd><kbd>,</kbd></dd></div><div><dt>New window</dt><dd><kbd>⌘</kbd><kbd>N</kbd></dd></div><div><dt>Jump to a tab, up to ⌘9</dt><dd><kbd>⌘</kbd><kbd>1</kbd></dd></div><div><dt>Previous prompt</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>↑</kbd></dd></div><div><dt>Select last output</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>A</kbd></dd></div><div><dt>Bigger text</dt><dd><kbd>⌘</kbd><kbd>+</kbd></dd></div></dl></div>
+      <div class="say"><h3>Tabs and panes</h3><dl><div><dt>New tab</dt><dd><kbd>⌘</kbd><kbd>T</kbd></dd></div><div><dt>Reopen closed tab</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>T</kbd></dd></div><div><dt>Split right</dt><dd><kbd>⌘</kbd><kbd>D</kbd></dd></div><div><dt>Split down</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>D</kbd></dd></div><div><dt>Zoom the pane</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>↩</kbd></dd></div><div><dt>Move between panes</dt><dd><span class="nb"><kbd>⌥</kbd><kbd>⌘</kbd></span><kbd>←</kbd></dd></div><div><dt>Resize the pane</dt><dd><span class="nb"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd></span><kbd>→</kbd></dd></div></dl></div><div class="say"><h3>Command line</h3><dl><div><dt>Accept the ghost text</dt><dd><kbd>→</kbd></dd></div><div><dt>Accept one word</dt><dd><kbd>⌥</kbd><kbd>→</kbd></dd></div><div><dt>Accept a suggestion</dt><dd><kbd>⇥</kbd></dd></div><div><dt>Search history</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>R</kbd></dd></div><div><dt>Clear the line</dt><dd><kbd>⌘</kbd><kbd>⌫</kbd></dd></div><div><dt>Clear the buffer</dt><dd><kbd>⌘</kbd><kbd>K</kbd></dd></div><div><dt>Find</dt><dd><kbd>⌘</kbd><kbd>F</kbd></dd></div></dl></div><div class="say"><h3>General</h3><dl><div><dt>Command palette</dt><dd><kbd>⌘</kbd><kbd>P</kbd></dd></div><div><dt>Settings</dt><dd><kbd>⌘</kbd><kbd>,</kbd></dd></div><div><dt>New window</dt><dd><kbd>⌘</kbd><kbd>N</kbd></dd></div><div><dt>Jump to a tab, up to ⌘9</dt><dd><kbd>⌘</kbd><kbd>1</kbd></dd></div><div><dt>Previous prompt</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>↑</kbd></dd></div><div><dt>Select last output</dt><dd><span class="nb"><kbd>⇧</kbd><kbd>⌘</kbd></span><kbd>A</kbd></dd></div><div><dt>Bigger text</dt><dd><kbd>⌘</kbd><kbd>+</kbd></dd></div></dl></div>
     </div>
   </section>
 
   <section class="sec" id="install" data-dir="install" aria-labelledby="i-t">
     <div class="head">
       <h2 id="i-t">Install bterm</h2>
-      <p>One universal build, signed and notarized by Apple. It updates itself.</p>
+      <p>It runs on Apple silicon and Intel, is notarized by Apple and updates itself.</p>
     </div>
     <div class="split ways">
       <div class="say main">
