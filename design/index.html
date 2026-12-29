@@ -87,7 +87,7 @@
     <div class="captions">
       <button class="previous" aria-label="Previous preview" hidden><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
       <div aria-live="polite">
-        <div hidden>
+        <div inert>
           <h2>Split a tab into panes.</h2>
           <p>Keep your editor beside a running build. Split right with ⌘D or down with ⇧⌘D. Your layout and scrollback come back when you reopen bterm.</p>
           <a class="more" href="#shortcuts">See shortcuts <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
@@ -103,7 +103,7 @@
           </div>
           <span class="sr" id="result">Suggested branches include hover-previews and theme-import.</span>
         </div>
-        <div hidden>
+        <div inert>
           <h2>See what’s running.</h2>
           <p>The status bar shows the active process, folder and Git branch. Click the branch to switch, or the folder to move up a directory.</p>
           <a class="more" href="#themes">Explore themes <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
@@ -150,7 +150,9 @@
       </div>
       <strong aria-live="polite">Supabase</strong>
     </div>
-    <img src="../site/assets/shots/stage-supabase.png" alt="bterm in the Supabase theme" width="2560" height="1560" loading="lazy">
+    <div class="theme-preview">
+      <img src="../site/assets/shots/stage-supabase.png" alt="bterm in the Supabase theme" width="2560" height="1560" loading="lazy">
+    </div>
   </section>
 
   <section id="install" class="wrap install">
