@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>bterm — A native terminal for Mac</title>
+  <meta name="description" content="Get suggestions for Git branches, files and scripts as you type. bterm is a free, open-source terminal for macOS.">
+  <meta name="theme-color" content="#030304">
+  <link rel="icon" href="../site/assets/img/favicon-64.png">
+  <link rel="stylesheet" href="https://beckettclarke.github.io/resources/fonts/satoshi/import.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+  <link rel="stylesheet" href="draft.css">
+  <script defer src="draft.js"></script>
+</head>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 3v12m0 0c0-5 12-1 12-6"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
+  <symbol id="apple" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.05 12.54c-.03-2.95 2.41-4.39 2.52-4.46-1.38-2.02-3.53-2.3-4.29-2.33-1.81-.19-3.56 1.08-4.48 1.08-.94 0-2.36-1.06-3.9-1.03-1.98.03-3.83 1.18-4.85 2.96-2.1 3.63-.54 8.96 1.47 11.9 1.01 1.44 2.18 3.04 3.72 2.99 1.51-.06 2.08-.96 3.91-.96 1.81 0 2.35.96 3.93.92 1.63-.02 2.66-1.44 3.63-2.9 1.16-1.66 1.62-3.3 1.64-3.38-.04-.02-3.27-1.25-3.3-4.79ZM14.09 3.83C14.9 2.82 15.45 1.45 15.3.06c-1.17.05-2.64.81-3.49 1.81-.75.88-1.42 2.31-1.25 3.65 1.32.1 2.68-.66 3.53-1.69Z" transform="translate(1)"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap">
+  <a class="brand" href="#top"><img src="../site/assets/img/icon-512.png" alt="" width="40" height="40">bterm</a>
+  <button class="toggle" aria-label="Menu" aria-controls="menu" aria-expanded="false" hidden>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg>
+  </button>
+  <nav id="menu" aria-label="Main">
+    <a href="#features">Features</a>
+    <a href="#themes">Themes</a>
+    <a href="#shortcuts">Shortcuts</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="actions">
+    <a href="https://github.com/beckettclarke/bterm" aria-label="bterm on GitHub">
+      <svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor" aria-hidden="true">
+        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-.94-2.7-.94-.36-.93-.89-1.18-.89-1.18-.73-.5.05-.49.05-.49.8.06 1.22.83 1.22.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82A7.65 7.65 0 0 1 8 3.86a7.65 7.65 0 0 1 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .22.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+      </svg>
+    </a>
+    <a href="#install">Install guide</a>
+  </div>
+</header>
+<main id="main">
+  <section class="intro wrap">
+    <h1>bterm</h1>
+    <p><strong>A native terminal for Mac.</strong> Get suggestions for Git branches, files and scripts as you type.</p>
+    <div class="buttons">
+      <a class="primary" href="https://term.beckettclarke.ca/download/"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>Download for macOS</a>
+      <a class="secondary" href="#homebrew"><svg class="icon" aria-hidden="true"><use href="#terminal"/></svg>Homebrew</a>
+    </div>
+  </section>
+
+  <section id="features" class="gallery" aria-label="Explore bterm">
+    <div class="fan">
+      <button class="panel" data-place="left" aria-pressed="false" aria-label="Show split panes" disabled>
+        <img src="../site/assets/shots/stage-github.png" alt="Three panes running fastfetch, Vim and git switch." width="2560" height="1560">
+      </button>
+      <button class="panel demo" data-place="center" aria-pressed="true" aria-label="Show command suggestions" disabled>
+        <span class="window" aria-hidden="true">
+          <span class="toolbar">
+            <i class="lights"></i><span class="tab"><i></i>bterm<span>×</span></span><span class="plus">+</span>
+            <span class="commands"><svg class="icon"><use href="#search"/></svg>Commands <kbd>⌘P</kbd></span>
+          </span>
+          <span class="shell">
+            <span class="history"><span class="prompt"><b>bterm</b> on <em>main</em> <i>❯</i> git status</span>
+            On branch <span class="green">main</span><br>
+            nothing to commit, working tree clean</span>
+            <span class="prompt current"><b>bterm</b> on <em>main</em> <i>❯</i> <span id="command">git switch</span> <span class="cursor"></span></span>
+            <span class="suggestions">
+              <span><svg class="icon"><use href="#branch"/></svg><span>hover-previews</span><small>2 hours ago</small><kbd>⇥</kbd></span>
+              <span><svg class="icon"><use href="#branch"/></svg><span>theme-import</span><small>yesterday</small></span>
+              <span><svg class="icon"><use href="#branch"/></svg><span>fix/tab-order</span><small>3 days ago</small></span>
+              <span><svg class="icon"><use href="#branch"/></svg><span>main</span><small>current</small></span>
+            </span>
+          </span>
+          <span class="bar"><i></i>zsh <svg class="icon"><use href="#folder"/></svg>~/Developer/bterm <svg class="icon"><use href="#branch"/></svg>main <span>UTF-8　 80 × 24</span></span>
+        </span>
+      </button>
+      <button class="panel" data-place="right" aria-pressed="false" aria-label="Show status bar" disabled>
+        <img src="../site/assets/shots/theme-supabase.png" alt="Vim editing Theme.swift with the running process, folder and branch along the bottom of the window." width="2560" height="1560">
+      </button>
+    </div>
+    <div class="captions">
+      <button class="previous" aria-label="Previous preview" hidden><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+      <div aria-live="polite">
+        <div hidden>
+          <h2>Split a tab into panes.</h2>
+          <p>Keep your editor beside a running build. Split right with ⌘D or down with ⇧⌘D. Your layout and scrollback come back when you reopen bterm.</p>
+          <a class="more" href="#shortcuts">See shortcuts <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
+        <div>
+          <h2>Finish a command with Tab.</h2>
+          <p>Choose a command to see what bterm suggests under the cursor.</p>
+          <div class="examples" role="group" aria-label="Example commands">
+            <button aria-pressed="true" disabled>git switch</button>
+            <button aria-pressed="false" disabled>npm run</button>
+            <button aria-pressed="false" disabled>cd</button>
+            <button aria-pressed="false" disabled>ssh</button>
+          </div>
+          <span class="sr" id="result">Suggested branches include hover-previews and theme-import.</span>
+        </div>
+        <div hidden>
+          <h2>See what’s running.</h2>
+          <p>The status bar shows the active process, folder and Git branch. Click the branch to switch, or the folder to move up a directory.</p>
+          <a class="more" href="#themes">Explore themes <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
+      </div>
+      <button class="next" aria-label="Next preview" hidden><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+    </div>
+  </section>
+
+  <section id="shortcuts" class="wrap shortcuts">
+    <h2>Keyboard shortcuts.</h2>
+    <p>Try a shortcut to see what it opens. You can change the keys in Settings.</p>
+    <div class="keys" role="group" aria-label="Shortcut previews">
+      <button value="palette" aria-pressed="true" disabled><kbd>⌘</kbd><kbd>P</kbd><span>Command palette</span></button>
+      <button value="history" aria-pressed="false" disabled><kbd>⇧</kbd><kbd>⌘</kbd><kbd>R</kbd><span>Search history</span></button>
+      <button value="settings" aria-pressed="false" disabled><kbd>⌘</kbd><kbd>,</kbd><span>Settings</span></button>
+    </div>
+    <div class="key-preview">
+      <img src="../site/assets/shots/palette-supabase.png" width="2560" height="1560" loading="lazy" alt="The command palette with actions for tabs, windows and panes.">
+    </div>
+    <details class="reference">
+      <summary>More shortcuts</summary>
+      <dl>
+        <div><dt>New tab</dt><dd><kbd>⌘T</kbd></dd></div>
+        <div><dt>Reopen closed tab</dt><dd><kbd>⇧⌘T</kbd></dd></div>
+        <div><dt>Split right</dt><dd><kbd>⌘D</kbd></dd></div>
+        <div><dt>Split down</dt><dd><kbd>⇧⌘D</kbd></dd></div>
+        <div><dt>Zoom pane</dt><dd><kbd>⇧⌘↩</kbd></dd></div>
+        <div><dt>Close pane</dt><dd><kbd>⌘W</kbd></dd></div>
+      </dl>
+    </details>
+  </section>
+
+  <section id="themes" class="wrap themes">
+    <div>
+      <h2>Pick your colours.</h2>
+      <p>Try five built-in themes or import an iTerm2 colour scheme. Pair a light and dark theme to follow your Mac.</p>
+      <div class="swatches" role="group" aria-label="Preview a theme">
+        <button value="vercel" aria-label="Vercel" title="Vercel" aria-pressed="false" disabled></button>
+        <button value="github" aria-label="GitHub Dark" title="GitHub Dark" aria-pressed="false" disabled></button>
+        <button value="supabase" aria-label="Supabase" title="Supabase" aria-pressed="true" disabled></button>
+        <button value="vercel-light" aria-label="Vercel Light" title="Vercel Light" aria-pressed="false" disabled></button>
+        <button value="github-light" aria-label="GitHub Light" title="GitHub Light" aria-pressed="false" disabled></button>
+      </div>
+      <strong aria-live="polite">Supabase</strong>
+    </div>
+    <img src="../site/assets/shots/stage-supabase.png" alt="bterm in the Supabase theme" width="2560" height="1560" loading="lazy">
+  </section>
+
+  <section id="install" class="wrap install">
+    <div>
+      <h2>Install bterm.</h2>
+      <p>Free and open source. Runs on Apple silicon and Intel Macs with macOS 13 or later.</p>
+      <a class="primary" href="https://term.beckettclarke.ca/download/"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>Download for macOS</a>
+    </div>
+    <div class="methods">
+      <h3>Direct download</h3>
+      <p>Open <code>bterm.dmg</code> and drag bterm to Applications. The app is notarized by Apple and checks for updates automatically.</p>
+      <h3 id="homebrew">Homebrew</h3>
+      <p>Run this command in your terminal.</p>
+      <div class="brew"><code>brew install --cask beckettclarke/tap/bterm</code><button aria-live="polite" hidden>Copy</button></div>
+      <a class="more" href="https://github.com/beckettclarke/bterm#readme">Build from source <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+  </section>
+
+  <section id="faq" class="wrap faq">
+    <h2>Common questions</h2>
+    <div>
+      <details>
+        <summary>Where do suggestions come from?</summary>
+        <p>bterm looks at your files, Git branches, project scripts and shell history on your Mac. Type a few letters to narrow the list. For example, <code>hp</code> matches <code>hover-previews</code>.</p>
+      </details>
+      <details>
+        <summary>Do I need to change my shell?</summary>
+        <p>Keep your current shell. The status bar finds your folder, Git branch and running process automatically. For exit codes and shortcuts to jump between prompts, copy the shell integration snippet from Settings → Advanced.</p>
+      </details>
+      <details>
+        <summary>Can I bring my settings from iTerm2?</summary>
+        <p>You can import colours from an <code>.itermcolors</code> file under Settings → Appearance. Choose any monospaced font installed on your Mac under Text.</p>
+      </details>
+      <details>
+        <summary>What happens when I quit?</summary>
+        <p>bterm saves your windows, tabs, splits, folders and scrollback. In Settings → Advanced, you can also choose to restart full-screen programs when you reopen the app.</p>
+      </details>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <div>
+    <a class="brand" href="#top"><img src="../site/assets/img/icon-512.png" alt="" width="40" height="40">bterm</a>
+    <small>© 2026 <a href="https://beckettclarke.ca/">Beckett Clarke</a></small>
+  </div>
+  <div><a href="#features">Features</a><a href="#themes">Themes</a><a href="#shortcuts">Shortcuts</a></div>
+  <div><a href="#install">Install guide</a><a href="#faq">FAQ</a><a href="https://github.com/beckettclarke/bterm/releases">Release notes</a></div>
+  <div><a href="https://github.com/beckettclarke/bterm">GitHub</a><a href="https://github.com/beckettclarke/bterm/issues">Report a problem</a><a href="https://github.com/beckettclarke/bterm/blob/main/LICENSE">MIT licence</a></div>
+</footer>
+</body>
+</html>
