@@ -1,8 +1,7 @@
-// Renders the README banners in .github/readme/src to PNGs at 2x, and the DMG window
-// background in Resources/dmg at 1x and 2x, using WebKit.
+// Renders the README banners, site link preview and DMG backgrounds using WebKit.
 // Usage: swift scripts/render-banners.swift [name...]   (from the repo root, needs a
-// network connection for the Satoshi and IBM Plex Mono webfonts). With names, renders only
-// the outputs whose file name starts with one, e.g. `background` for the DMG.
+// network connection for the webfonts). With names, renders only outputs
+// whose file name starts with one, e.g. `og` for the site link preview.
 import AppKit
 import WebKit
 setvbuf(stdout, nil, _IONBF, 0)
@@ -26,6 +25,8 @@ let section = { (n: String, title: String, text: String, tags: String) -> String
 }
 
 let jobs: [Job] = [
+    Job(page: "social.html", out: "og.png", width: 1200, height: 630, scale: 1,
+        outDir: root.appendingPathComponent("site/assets/img")),
     Job(page: "hero.html", out: "hero.png", width: 1200, height: 628),
     Job(page: section("01", "Install", "One universal build for Apple silicon and Intel, on macOS 13 or later.",
                       "dmg · Homebrew · source"), out: "sec-install.png", width: 1200, height: 170),
